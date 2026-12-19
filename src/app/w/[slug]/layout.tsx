@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import { getFavoriteCollections } from "@/lib/collections";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 const roleLabels = {
@@ -46,8 +47,8 @@ async function WorkspaceShell({
   const [
     { data: symbols },
     { data: collections },
-    { data: favorites },
     { data: profile },
+    favorites,
   ] = await Promise.all([
     supabase
       .from("symbols")
@@ -59,12 +60,11 @@ async function WorkspaceShell({
       .select("id")
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null),
-    supabase.from("symbol_favorites").select("symbol_id").eq("user_id", userId),
     supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
+    getFavoriteCollections(supabase, userId),
   ]);
 
   const symbolRows = symbols ?? [];
-  const favoriteIds = new Set((favorites ?? []).map((item) => item.symbol_id));
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
@@ -96,15 +96,12 @@ async function WorkspaceShell({
           </div>
           <AccountMenu
             username={profile?.username ?? "Пользователь"}
+            favoritesCount={favorites.length}
             workspace={{
               slug: workspace.slug,
-              roleLabel: roleLabels[role],
               canEdit,
               counts: {
                 symbols: symbolRows.length,
-                favorites: symbolRows.filter((symbol) =>
-                  favoriteIds.has(symbol.id),
-                ).length,
                 collections: (collections ?? []).length,
               },
             }}

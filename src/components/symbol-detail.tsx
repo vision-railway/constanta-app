@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { toggleFavorite } from "@/app/actions/favorites";
+import { CollectionPickerButton } from "@/components/collection-picker";
 import { CopyButton } from "@/components/copy-button";
 import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
@@ -119,16 +119,15 @@ export function SymbolDetail({
       )}
 
       <footer className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <form action={toggleFavorite}>
-          <input type="hidden" name="symbol_id" value={symbol.id} />
-          <input type="hidden" name="workspace_slug" value={workspaceSlug} />
-          <button
-            type="submit"
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            {symbol.is_favorite ? "★ В избранном" : "☆ В избранное"}
-          </button>
-        </form>
+        {canEdit && (
+          <CollectionPickerButton
+            symbolId={symbol.id}
+            mode="own"
+            collections={symbol.collections}
+            initialIds={symbol.collection_ids}
+            variant="button"
+          />
+        )}
         {canEdit && (
           <Link
             href={`/w/${workspaceSlug}/symbols/${symbol.id}/edit`}

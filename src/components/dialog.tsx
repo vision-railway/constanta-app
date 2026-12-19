@@ -3,6 +3,8 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { XIcon } from "@/components/icons";
 
+const dialogStack: symbol[] = [];
+
 export function Dialog({
   children,
   onClose,
@@ -19,6 +21,8 @@ export function Dialog({
   closeRef.current = onClose;
 
   useEffect(() => {
+    const token = Symbol("dialog");
+    dialogStack.push(token);
     const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -29,11 +33,15 @@ export function Dialog({
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeRef.current();
+      if (event.key === "Escape" && dialogStack.at(-1) === token) {
+        closeRef.current();
+      }
     }
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
+      const index = dialogStack.indexOf(token);
+      if (index !== -1) dialogStack.splice(index, 1);
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();

@@ -244,33 +244,6 @@ export type Database = {
           },
         ];
       };
-      symbol_favorites: {
-        Row: {
-          created_at: string;
-          symbol_id: string;
-          user_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          symbol_id: string;
-          user_id?: string;
-        };
-        Update: {
-          created_at?: string;
-          symbol_id?: string;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "symbol_favorites_symbol_id_fkey";
-            columns: ["symbol_id"];
-            isOneToOne: false;
-            referencedRelation: "symbols";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       symbol_tags: {
         Row: {
           symbol_id: string;
@@ -554,6 +527,14 @@ export type Database = {
       fork_collection: {
         Args: { p_collection_id: string; p_target_workspace_id: string };
         Returns: string;
+      };
+      import_public_symbol: {
+        Args: { p_collection_ids?: string[]; p_symbol_id: string };
+        Returns: string;
+      };
+      set_symbol_collections: {
+        Args: { p_collection_ids?: string[]; p_symbol_id: string };
+        Returns: undefined;
       };
     };
     Enums: {

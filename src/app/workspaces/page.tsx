@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import { getFavoriteCollections } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 
 const roleLabels = {
@@ -40,16 +41,22 @@ async function WorkspacesContent() {
     redirect("/login");
   }
 
-  const [{ data: profile }, { data: workspaces }] = await Promise.all([
-    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
-    supabase
-      .from("workspaces")
-      .select("id, name, slug, is_official, workspace_members(role, user_id)")
-      .eq("is_personal", false)
-      .is("deleted_at", null)
-      .order("is_official", { ascending: false })
-      .order("name", { ascending: true }),
-  ]);
+  const [{ data: profile }, { data: workspaces }, favorites] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("workspaces")
+        .select("id, name, slug, is_official, workspace_members(role, user_id)")
+        .eq("is_personal", false)
+        .is("deleted_at", null)
+        .order("is_official", { ascending: false })
+        .order("name", { ascending: true }),
+      getFavoriteCollections(supabase, userId),
+    ]);
 
   const rows = (workspaces ?? []).map((workspace) => ({
     id: workspace.id,
@@ -84,7 +91,10 @@ async function WorkspacesContent() {
               Командные и официальные пространства
             </p>
           </div>
-          <AccountMenu username={profile?.username ?? "Пользователь"} />
+          <AccountMenu
+            username={profile?.username ?? "Пользователь"}
+            favoritesCount={favorites.length}
+          />
         </div>
       </header>
 

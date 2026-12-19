@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { CollectionPickerButton } from "@/components/collection-picker";
 import { CopyButton } from "@/components/copy-button";
 import {
   CheckIcon,
@@ -12,6 +13,7 @@ import {
   SortIcon,
 } from "@/components/icons";
 import { Latex } from "@/components/math";
+import type { CollectionOption } from "@/lib/collections";
 import { symbolKindLabels, symbolKinds } from "@/lib/validation/symbols";
 
 type SymbolKind = (typeof symbolKinds)[number];
@@ -32,7 +34,6 @@ export type BrowserSymbol = {
   updated_at: string;
   section: { name: string; color: string | null } | null;
   tags: string[];
-  is_favorite: boolean;
 };
 
 type Filters = {
@@ -40,7 +41,6 @@ type Filters = {
   sections: GroupSelection;
   kinds: GroupSelection;
   tags: GroupSelection;
-  favorites: boolean;
   sort: SortOption;
   view: ViewMode;
 };
@@ -62,7 +62,6 @@ const defaultFilters: Filters = {
   sections: null,
   kinds: null,
   tags: null,
-  favorites: false,
   sort: "updated",
   view: "list",
 };
@@ -81,7 +80,6 @@ function parseFilters(params: URLSearchParams): Filters {
     sections: parseGroup(params, "section"),
     kinds: parseGroup(params, "kind"),
     tags: parseGroup(params, "tag"),
-    favorites: params.get("favorites") === "1",
     sort: sort === "created" || sort === "name" ? sort : "updated",
     view: view === "cards" ? "cards" : "list",
   };
@@ -105,7 +103,6 @@ function serializeFilters(filters: Filters) {
     for (const value of values) params.append(key, value);
   }
 
-  if (filters.favorites) params.set("favorites", "1");
   if (filters.sort !== defaultFilters.sort) params.set("sort", filters.sort);
   if (filters.view !== defaultFilters.view) params.set("view", filters.view);
   return params.toString();
@@ -131,10 +128,14 @@ export function SymbolBrowser({
   workspaceSlug,
   canEdit,
   symbols,
+  collections,
+  collectionIdsBySymbol,
 }: {
   workspaceSlug: string;
   canEdit: boolean;
   symbols: BrowserSymbol[];
+  collections: CollectionOption[];
+  collectionIdsBySymbol: Record<string, string[]>;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -161,7 +162,6 @@ export function SymbolBrowser({
       previous.sections === filters.sections &&
       previous.kinds === filters.kinds &&
       previous.tags === filters.tags &&
-      previous.favorites === filters.favorites &&
       previous.sort === filters.sort &&
       previous.view === filters.view;
 
@@ -292,7 +292,6 @@ export function SymbolBrowser({
         return false;
       }
       if (!matchesGroup(filters.tags, symbol.tags)) return false;
-      if (filters.favorites && !symbol.is_favorite) return false;
       if (!needle) return true;
       return (
         symbol.name.toLowerCase().includes(needle) ||
@@ -313,7 +312,6 @@ export function SymbolBrowser({
     filters.sections,
     filters.kinds,
     filters.tags,
-    filters.favorites,
     filters.sort,
     deferredQ,
   ]);
@@ -342,7 +340,6 @@ export function SymbolBrowser({
       sections: null,
       kinds: null,
       tags: null,
-      favorites: false,
     }));
   }
 
@@ -359,10 +356,7 @@ export function SymbolBrowser({
     (group) => !isGroupAll(filters[group.key], group.options),
   );
 
-  const activeFilterCount =
-    (filters.q.trim() ? 1 : 0) +
-    (filters.favorites ? 1 : 0) +
-    narrowedGroups.length;
+  const activeFilterCount = (filters.q.trim() ? 1 : 0) + narrowedGroups.length;
   const hasFilters = activeFilterCount > 0;
   const hasEmptyGroup =
     filters.sections?.length === 0 ||
@@ -375,13 +369,6 @@ export function SymbolBrowser({
       key: "q",
       label: `Поиск: ${filters.q}`,
       clear: () => setFilters((prev) => ({ ...prev, q: "" })),
-    });
-  }
-  if (filters.favorites) {
-    activeChips.push({
-      key: "favorites",
-      label: "Избранное",
-      clear: () => setFilters((prev) => ({ ...prev, favorites: false })),
     });
   }
   for (const group of narrowedGroups) {
@@ -708,34 +695,31 @@ export function SymbolBrowser({
               >
                 <Link
                   href={`/w/${workspaceSlug}/symbols/${symbol.id}`}
-                  className="flex flex-1 flex-col gap-3 p-4 pr-14"
+                  className="flex flex-1 flex-col gap-3 p-4 pr-24"
                 >
                   <div className="flex min-h-14 items-center justify-center overflow-x-auto">
                     <Latex latex={symbol.latex} className="text-xl" />
                   </div>
                   <div className="space-y-1">
-                    <p className="font-medium">
-                      {symbol.is_favorite && (
-                        <span
-                          role="img"
-                          aria-label="В избранном"
-                          className="mr-1 text-amber-500"
-                        >
-                          ★
-                        </span>
-                      )}
-                      {symbol.name}
-                    </p>
+                    <p className="font-medium">{symbol.name}</p>
                     <Meta symbol={symbol} />
                   </div>
                 </Link>
                 <LatexCode symbol={symbol} className="mx-4 mb-4" />
                 {canEdit && (
-                  <EditLink
-                    slug={workspaceSlug}
-                    id={symbol.id}
-                    name={symbol.name}
-                  />
+                  <div className="absolute right-3 top-3 flex items-center gap-1">
+                    <CollectionPickerButton
+                      symbolId={symbol.id}
+                      mode="own"
+                      collections={collections}
+                      initialIds={collectionIdsBySymbol[symbol.id] ?? []}
+                    />
+                    <EditLink
+                      slug={workspaceSlug}
+                      id={symbol.id}
+                      name={symbol.name}
+                    />
+                  </div>
                 )}
               </li>
             ))}
@@ -749,36 +733,33 @@ export function SymbolBrowser({
               >
                 <Link
                   href={`/w/${workspaceSlug}/symbols/${symbol.id}`}
-                  className="block p-4 pr-14"
+                  className="block p-4 pr-24"
                 >
                   <div className="flex items-start gap-4">
                     <div className="flex w-24 shrink-0 items-center justify-center self-stretch overflow-x-auto py-1">
                       <Latex latex={symbol.latex} className="text-lg" />
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <p className="font-medium">
-                        {symbol.is_favorite && (
-                          <span
-                            role="img"
-                            aria-label="В избранном"
-                            className="mr-1 text-amber-500"
-                          >
-                            ★
-                          </span>
-                        )}
-                        {symbol.name}
-                      </p>
+                      <p className="font-medium">{symbol.name}</p>
                       <Meta symbol={symbol} />
                     </div>
                   </div>
                 </Link>
                 <LatexCode symbol={symbol} className="mx-4 mb-4 sm:ml-32" />
                 {canEdit && (
-                  <EditLink
-                    slug={workspaceSlug}
-                    id={symbol.id}
-                    name={symbol.name}
-                  />
+                  <div className="absolute right-3 top-3 flex items-center gap-1">
+                    <CollectionPickerButton
+                      symbolId={symbol.id}
+                      mode="own"
+                      collections={collections}
+                      initialIds={collectionIdsBySymbol[symbol.id] ?? []}
+                    />
+                    <EditLink
+                      slug={workspaceSlug}
+                      id={symbol.id}
+                      name={symbol.name}
+                    />
+                  </div>
                 )}
               </li>
             ))}
@@ -873,7 +854,7 @@ function EditLink({
       href={`/w/${slug}/symbols/${id}/edit`}
       aria-label={`Редактировать: ${name}`}
       title="Редактировать"
-      className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+      className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
       <PencilIcon />
     </Link>

@@ -63,7 +63,13 @@ values
   ('e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001',
    '11111111-1111-1111-1111-111111111111', 'Public set', 'public-set', 'public'),
   ('e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001',
-   null, 'Official set', 'official-set', 'public');
+   null, 'Official set', 'official-set', 'public'),
+  ('e0000000-0000-0000-0000-000000000004',
+   (select id from public.workspaces where is_personal and created_by = '44444444-4444-4444-4444-444444444444'),
+   '44444444-4444-4444-4444-444444444444', 'First set', 'first-set', 'private'),
+  ('e0000000-0000-0000-0000-000000000005',
+   (select id from public.workspaces where is_personal and created_by = '44444444-4444-4444-4444-444444444444'),
+   '44444444-4444-4444-4444-444444444444', 'Second set', 'second-set', 'private');
 
 insert into public.collection_symbols (workspace_id, collection_id, symbol_id, position)
 values
@@ -359,30 +365,17 @@ select is_empty(
   'soft-deleted symbol link disappears from public collections'
 );
 
--- Favorites and stars.
+-- Collection favorites and public imports.
 reset role;
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
 select set_config('request.jwt.claims', '', true);
 set local role authenticated;
 
-select lives_ok(
-  $$ insert into public.symbol_favorites (symbol_id)
-     values ('d0000000-0000-0000-0000-000000000002') $$,
-  'member can favorite a symbol in their workspace'
-);
-select ok(
-  exists (
-    select 1 from public.symbol_favorites
-    where user_id = '22222222-2222-2222-2222-222222222222'
-      and symbol_id = 'd0000000-0000-0000-0000-000000000002'
-  ),
-  'favorite is visible to its owner'
-);
 select throws_ok(
-  $$ insert into public.symbol_favorites (symbol_id)
-     values ('d0000000-0000-0000-0000-000000000010') $$,
+  $$ insert into public.collection_stars (collection_id)
+     values ('e0000000-0000-0000-0000-000000000002') $$,
   '42501', null,
-  'cannot favorite a symbol outside member workspaces'
+  'member cannot favorite a collection in their workspace'
 );
 
 reset role;
@@ -390,14 +383,10 @@ select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444
 select set_config('request.jwt.claims', '', true);
 set local role authenticated;
 
-select is_empty(
-  $$ select user_id from public.symbol_favorites $$,
-  'favorites are private to their owner'
-);
 select lives_ok(
   $$ insert into public.collection_stars (collection_id)
      values ('e0000000-0000-0000-0000-000000000002') $$,
-  'any authenticated user can star a public collection'
+  'outsider can favorite a foreign public collection'
 );
 select ok(
   exists (
@@ -405,13 +394,121 @@ select ok(
     where user_id = '44444444-4444-4444-4444-444444444444'
       and collection_id = 'e0000000-0000-0000-0000-000000000002'
   ),
-  'star is visible to its owner'
+  'favorite is visible to its owner'
 );
 select throws_ok(
   $$ insert into public.collection_stars (collection_id)
      values ('e0000000-0000-0000-0000-000000000001') $$,
   '42501', null,
-  'cannot star an unreadable collection'
+  'cannot favorite an unreadable private collection'
+);
+select throws_ok(
+  $$ insert into public.collection_stars (collection_id)
+     values ('e0000000-0000-0000-0000-000000000004') $$,
+  '42501', null,
+  'cannot favorite a collection from own workspace'
+);
+
+select throws_ok(
+  $$ select public.import_public_symbol('d0000000-0000-0000-0000-000000000001') $$,
+  '42501', null,
+  'cannot import a symbol outside public collections'
+);
+select lives_ok(
+  $$ select public.import_public_symbol('d0000000-0000-0000-0000-000000000002') $$,
+  'outsider can import a public symbol without collections'
+);
+select ok(
+  exists (
+    select 1
+    from public.symbols s
+    join public.workspaces w on w.id = s.workspace_id
+    where w.is_personal
+      and w.created_by = '44444444-4444-4444-4444-444444444444'
+      and s.origin_symbol_id = 'd0000000-0000-0000-0000-000000000002'
+      and not exists (
+        select 1 from public.collection_symbols cs where cs.symbol_id = s.id
+      )
+  ),
+  'import copies the symbol into the personal workspace without collections'
+);
+select lives_ok(
+  $$ select public.import_public_symbol(
+       'd0000000-0000-0000-0000-000000000002',
+       array['e0000000-0000-0000-0000-000000000004'::uuid,
+             'e0000000-0000-0000-0000-000000000005'::uuid]
+     ) $$,
+  'import can copy and place a symbol into several collections'
+);
+select is(
+  (select count(*)
+   from public.symbols s
+   join public.workspaces w on w.id = s.workspace_id
+   where w.is_personal
+     and w.created_by = '44444444-4444-4444-4444-444444444444'
+     and s.origin_symbol_id = 'd0000000-0000-0000-0000-000000000002'),
+  1::bigint,
+  'repeat import reuses the existing copy'
+);
+select is(
+  (select count(*)
+   from public.collection_symbols cs
+   join public.symbols s on s.id = cs.symbol_id
+   where s.origin_symbol_id = 'd0000000-0000-0000-0000-000000000002'),
+  2::bigint,
+  'imported symbol is placed into the selected collections'
+);
+select lives_ok(
+  $$ select public.import_public_symbol(
+       'd0000000-0000-0000-0000-000000000002',
+       array['e0000000-0000-0000-0000-000000000004'::uuid]
+     ) $$,
+  'import can update the collection selection'
+);
+select is(
+  (select array_agg(cs.collection_id order by cs.collection_id)
+   from public.collection_symbols cs
+   join public.symbols s on s.id = cs.symbol_id
+   where s.origin_symbol_id = 'd0000000-0000-0000-0000-000000000002'),
+  array['e0000000-0000-0000-0000-000000000004'::uuid],
+  'unchecked collections are removed from the imported symbol'
+);
+select throws_ok(
+  $$ select public.import_public_symbol(
+       'd0000000-0000-0000-0000-000000000002',
+       array['e0000000-0000-0000-0000-000000000002'::uuid]
+     ) $$,
+  '42501', null,
+  'cannot place an imported symbol into a collection outside the personal workspace'
+);
+select throws_ok(
+  $$ select public.set_symbol_collections(
+       'd0000000-0000-0000-0000-000000000002',
+       '{}'::uuid[]
+     ) $$,
+  '42501', null,
+  'cannot change collections of a symbol outside editable workspaces'
+);
+
+select lives_ok(
+  $$ select public.set_symbol_collections(
+       (select s.id
+        from public.symbols s
+        join public.workspaces w on w.id = s.workspace_id
+        where w.is_personal
+          and w.created_by = '44444444-4444-4444-4444-444444444444'
+          and s.origin_symbol_id = 'd0000000-0000-0000-0000-000000000002'),
+       array['e0000000-0000-0000-0000-000000000005'::uuid]
+     ) $$,
+  'owner can change collections of a symbol in the personal workspace'
+);
+select is(
+  (select array_agg(cs.collection_id order by cs.collection_id)
+   from public.collection_symbols cs
+   join public.symbols s on s.id = cs.symbol_id
+   where s.origin_symbol_id = 'd0000000-0000-0000-0000-000000000002'),
+  array['e0000000-0000-0000-0000-000000000005'::uuid],
+  'owner can replace the symbol collection selection'
 );
 
 -- Fork collection.

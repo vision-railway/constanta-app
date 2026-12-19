@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getPersonalWorkspace } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 import { uniqueSlug } from "@/lib/unique-slug";
 import { collectionSchema } from "@/lib/validation/collections";
@@ -10,6 +11,10 @@ import { uuidPattern } from "@/lib/validation/symbols";
 import { getEditableContext, getString } from "@/lib/workspace-access";
 
 export type CollectionFormState =
+  | { error?: string; success?: boolean }
+  | undefined;
+
+export type CollectionPickerState =
   | { error?: string; success?: boolean }
   | undefined;
 
@@ -183,15 +188,97 @@ export async function removeSymbolFromCollection(formData: FormData) {
   revalidatePath(`/w/${workspace.slug}/collections/${collectionId}`);
 }
 
-export async function toggleCollectionStar(formData: FormData) {
+function parseCollectionIds(formData: FormData) {
+  const ids = formData
+    .getAll("collection_id")
+    .filter((value): value is string => typeof value === "string");
+  if (ids.some((id) => !uuidPattern.test(id))) return null;
+  return Array.from(new Set(ids));
+}
+
+function pickerError(error: { code?: string } | null) {
+  if (error?.code === "23514") {
+    return "В одной из коллекций уже 500 символов.";
+  }
+  if (error?.code === "42501") {
+    return "Недостаточно прав для изменения коллекций.";
+  }
+  return "Не удалось сохранить коллекции.";
+}
+
+export async function setSymbolCollections(
+  _prev: CollectionPickerState,
+  formData: FormData,
+): Promise<CollectionPickerState> {
+  const symbolId = getString(formData, "symbol_id");
+  const collectionIds = parseCollectionIds(formData);
+  if (!uuidPattern.test(symbolId) || collectionIds === null) {
+    return { error: "Символ или коллекция не найдены." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_symbol_collections", {
+    p_symbol_id: symbolId,
+    p_collection_ids: collectionIds,
+  });
+
+  if (error) return { error: pickerError(error) };
+
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+export async function importPublicSymbol(
+  _prev: CollectionPickerState,
+  formData: FormData,
+): Promise<CollectionPickerState> {
+  const symbolId = getString(formData, "symbol_id");
+  const collectionIds = parseCollectionIds(formData);
+  if (!uuidPattern.test(symbolId) || collectionIds === null) {
+    return { error: "Символ или коллекция не найдены." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("import_public_symbol", {
+    p_symbol_id: symbolId,
+    p_collection_ids: collectionIds,
+  });
+
+  if (error) return { error: pickerError(error) };
+
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+export async function toggleCollectionFavorite(formData: FormData) {
   const collectionId = getString(formData, "collection_id");
-  const slug = getString(formData, "workspace_slug");
   if (!uuidPattern.test(collectionId)) return;
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub;
   if (!userId) return;
+
+  const { data: collection } = await supabase
+    .from("collections")
+    .select(
+      "id, visibility, deleted_at, workspaces!inner(deleted_at, workspace_members(user_id))",
+    )
+    .eq("id", collectionId)
+    .maybeSingle();
+
+  if (
+    !collection ||
+    collection.visibility !== "public" ||
+    collection.deleted_at ||
+    !collection.workspaces ||
+    collection.workspaces.deleted_at ||
+    collection.workspaces.workspace_members.some(
+      (member) => member.user_id === userId,
+    )
+  ) {
+    return;
+  }
 
   const { data: existing } = await supabase
     .from("collection_stars")
@@ -212,7 +299,58 @@ export async function toggleCollectionStar(formData: FormData) {
       .insert({ collection_id: collectionId });
   }
 
-  revalidatePath(`/w/${slug}`, "layout");
+  revalidatePath("/", "layout");
+}
+
+export async function forkPublicCollection(
+  _prev: CollectionFormState,
+  formData: FormData,
+): Promise<CollectionFormState> {
+  const collectionId = getString(formData, "collection_id");
+  if (!uuidPattern.test(collectionId)) {
+    return { error: "Коллекция не найдена." };
+  }
+
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+  if (!userId) return { error: "Требуется вход." };
+
+  const { data: collection } = await supabase
+    .from("collections")
+    .select(
+      "id, visibility, deleted_at, workspaces!inner(deleted_at, workspace_members(user_id))",
+    )
+    .eq("id", collectionId)
+    .maybeSingle();
+
+  if (
+    !collection ||
+    collection.visibility !== "public" ||
+    collection.deleted_at ||
+    !collection.workspaces ||
+    collection.workspaces.deleted_at ||
+    collection.workspaces.workspace_members.some(
+      (member) => member.user_id === userId,
+    )
+  ) {
+    return { error: "Эту коллекцию нельзя скопировать." };
+  }
+
+  const target = await getPersonalWorkspace(supabase, userId);
+  if (!target) return { error: "Личное пространство не найдено." };
+
+  const { data: newId, error } = await supabase.rpc("fork_collection", {
+    p_collection_id: collectionId,
+    p_target_workspace_id: target.id,
+  });
+
+  if (error || !newId) {
+    return { error: "Не удалось скопировать коллекцию." };
+  }
+
+  revalidatePath(`/w/${target.slug}`, "layout");
+  redirect(`/w/${target.slug}/collections/${newId}`);
 }
 
 export async function forkCollection(formData: FormData) {

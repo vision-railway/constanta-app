@@ -16,11 +16,9 @@ import {
 
 export type AccountMenuWorkspace = {
   slug: string;
-  roleLabel: string;
   canEdit: boolean;
   counts: {
     symbols: number;
-    favorites: number;
     collections: number;
   };
 };
@@ -28,6 +26,7 @@ export type AccountMenuWorkspace = {
 export type AccountMenuProps = {
   username: string;
   workspace?: AccountMenuWorkspace;
+  favoritesCount?: number;
 };
 
 const avatarColors = [
@@ -126,7 +125,11 @@ function Avatar({ username }: { username: string }) {
   );
 }
 
-export function AccountMenu({ username, workspace }: AccountMenuProps) {
+export function AccountMenu({
+  username,
+  workspace,
+  favoritesCount = 0,
+}: AccountMenuProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
@@ -164,8 +167,8 @@ export function AccountMenu({ username, workspace }: AccountMenuProps) {
   const base = workspace ? `/w/${workspace.slug}` : null;
   const onList = base !== null && pathname === base;
   const sectionParams = onList ? searchParams.getAll("section") : [];
-  const favoritesActive = onList && searchParams.get("favorites") === "1";
-  const allActive = onList && sectionParams.length === 0 && !favoritesActive;
+  const favoritesActive = pathname === "/favorites";
+  const allActive = onList && sectionParams.length === 0;
   const collectionsActive =
     base !== null && pathname.startsWith(`${base}/collections`);
   const sectionsActive = base !== null && pathname === `${base}/sections`;
@@ -198,24 +201,26 @@ export function AccountMenu({ username, workspace }: AccountMenuProps) {
         >
           <div className="flex items-center gap-3 px-2 py-2">
             <Avatar username={username} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{username}</p>
-              <p className="truncate text-xs text-zinc-500">
-                {workspace
-                  ? `${workspace.roleLabel} · /${workspace.slug}`
-                  : "Аккаунт"}
-              </p>
-            </div>
+            <p className="min-w-0 truncate text-sm font-semibold">{username}</p>
           </div>
 
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
 
           <div className="space-y-0.5">
+            <GroupTitle>Аккаунт</GroupTitle>
             <MenuLink
               href="/workspaces"
               icon={<BuildingIcon />}
               label="Пространства"
-              active={!workspace}
+              active={!workspace && !favoritesActive}
+              onNavigate={close}
+            />
+            <MenuLink
+              href="/favorites"
+              icon={<StarIcon />}
+              label="Избранное"
+              count={favoritesCount}
+              active={favoritesActive}
               onNavigate={close}
             />
             {!workspace && (
@@ -240,14 +245,6 @@ export function AccountMenu({ username, workspace }: AccountMenuProps) {
                   label="Все символы"
                   count={workspace.counts.symbols}
                   active={allActive}
-                  onNavigate={close}
-                />
-                <MenuLink
-                  href={`${base}?favorites=1`}
-                  icon={<StarIcon />}
-                  label="Избранное"
-                  count={workspace.counts.favorites}
-                  active={favoritesActive}
                   onNavigate={close}
                 />
                 <MenuLink

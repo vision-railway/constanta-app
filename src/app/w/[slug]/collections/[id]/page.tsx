@@ -6,7 +6,6 @@ import {
   addSymbolToCollection,
   forkCollection,
   removeSymbolFromCollection,
-  toggleCollectionStar,
 } from "@/app/actions/collections";
 import { CollectionForm } from "@/components/collection-form";
 import { Latex } from "@/components/math";
@@ -42,7 +41,6 @@ async function CollectionContent({
     { data: collection },
     { data: items },
     { data: allSymbols },
-    { data: star },
     { data: workspaces },
   ] = await Promise.all([
     supabase
@@ -66,12 +64,6 @@ async function CollectionContent({
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null)
       .order("name", { ascending: true }),
-    supabase
-      .from("collection_stars")
-      .select("collection_id")
-      .eq("collection_id", id)
-      .eq("user_id", userId)
-      .maybeSingle(),
     supabase
       .from("workspaces")
       .select("id, name, slug, workspace_members!inner(user_id, role)")
@@ -130,16 +122,6 @@ async function CollectionContent({
           <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {collection.visibility === "public" ? "публичная" : "приватная"}
           </span>
-          <form action={toggleCollectionStar}>
-            <input type="hidden" name="collection_id" value={collection.id} />
-            <input type="hidden" name="workspace_slug" value={workspace.slug} />
-            <button
-              type="submit"
-              className="rounded-md border border-zinc-300 px-2.5 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-            >
-              {star ? "★" : "☆"}
-            </button>
-          </form>
         </div>
       </div>
 

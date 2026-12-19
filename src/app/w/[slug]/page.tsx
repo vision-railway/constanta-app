@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PlusIcon } from "@/components/icons";
 import { SymbolBrowser } from "@/components/symbol-browser";
+import { getWorkspaceCollections } from "@/lib/collections";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function WorkspacePage({ params }: PageProps<"/w/[slug]">) {
@@ -26,10 +27,9 @@ async function WorkspaceContent({
 }) {
   await io();
   const { slug } = await params;
-  const { supabase, userId, workspace, canEdit } =
-    await getWorkspaceContext(slug);
+  const { supabase, workspace, canEdit } = await getWorkspaceContext(slug);
 
-  const [{ data: symbols }, { data: favorites }] = await Promise.all([
+  const [{ data: symbols }, collections, { data: links }] = await Promise.all([
     supabase
       .from("symbols")
       .select(
@@ -38,10 +38,20 @@ async function WorkspaceContent({
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null)
       .order("updated_at", { ascending: false }),
-    supabase.from("symbol_favorites").select("symbol_id").eq("user_id", userId),
+    getWorkspaceCollections(supabase, workspace.id),
+    supabase
+      .from("collection_symbols")
+      .select("symbol_id, collection_id")
+      .eq("workspace_id", workspace.id),
   ]);
 
-  const favoriteIds = new Set((favorites ?? []).map((item) => item.symbol_id));
+  const collectionIdsBySymbol: Record<string, string[]> = {};
+  for (const link of links ?? []) {
+    const ids = collectionIdsBySymbol[link.symbol_id] ?? [];
+    ids.push(link.collection_id);
+    collectionIdsBySymbol[link.symbol_id] = ids;
+  }
+
   const rows = (symbols ?? []).map((symbol) => ({
     id: symbol.id,
     latex: symbol.latex,
@@ -56,7 +66,6 @@ async function WorkspaceContent({
     tags: symbol.symbol_tags
       .map((item) => item.tags?.name)
       .filter((name): name is string => Boolean(name)),
-    is_favorite: favoriteIds.has(symbol.id),
   }));
 
   return (
@@ -83,6 +92,8 @@ async function WorkspaceContent({
           workspaceSlug={workspace.slug}
           canEdit={canEdit}
           symbols={rows}
+          collections={collections}
+          collectionIdsBySymbol={collectionIdsBySymbol}
         />
       </Suspense>
     </main>
