@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { type FormEvent, useActionState, useState } from "react";
+import { z } from "zod";
 import { type AuthFormState, signIn, signUp } from "@/app/actions/auth";
+import { signInSchema, signUpSchema } from "@/lib/validation/auth";
+
+type FieldErrors = NonNullable<NonNullable<AuthFormState>["errors"]>;
+type FieldName = keyof FieldErrors;
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignUp = mode === "signup";
@@ -11,9 +16,79 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     action,
     undefined,
   );
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [clientErrors, setClientErrors] = useState<FieldErrors>({});
+  const [editedFields, setEditedFields] = useState<Set<FieldName>>(new Set());
+
+  function clearFieldError(field: FieldName) {
+    setClientErrors((prev) =>
+      prev[field] ? { ...prev, [field]: undefined } : prev,
+    );
+    setEditedFields((prev) =>
+      prev.has(field) ? prev : new Set(prev).add(field),
+    );
+  }
+
+  function getFieldError(field: FieldName) {
+    if (pending || editedFields.has(field)) return undefined;
+    return clientErrors[field]?.[0] ?? state?.errors?.[field]?.[0];
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const formData = new FormData(event.currentTarget);
+    const parsed = isSignUp
+      ? signUpSchema.safeParse({
+          username: formData.get("username"),
+          email: formData.get("email"),
+          password: formData.get("password"),
+        })
+      : signInSchema.safeParse({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        });
+
+    setEditedFields(new Set());
+
+    if (!parsed.success) {
+      event.preventDefault();
+      setClientErrors(z.flattenError(parsed.error).fieldErrors);
+      return;
+    }
+
+    setClientErrors({});
+  }
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form
+      action={formAction}
+      onSubmit={handleSubmit}
+      noValidate
+      className="space-y-4"
+    >
+      <div className="space-y-1">
+        <label htmlFor="email" className="block text-sm font-medium">
+          Email
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            clearFieldError("email");
+          }}
+          className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
+        />
+        {getFieldError("email") && (
+          <p className="text-sm text-red-600">{getFieldError("email")}</p>
+        )}
+      </div>
+
       {isSignUp && (
         <div className="space-y-1">
           <label htmlFor="username" className="block text-sm font-medium">
@@ -25,30 +100,18 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             type="text"
             autoComplete="username"
             required
+            value={username}
+            onChange={(event) => {
+              setUsername(event.target.value);
+              clearFieldError("username");
+            }}
             className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
           />
-          {state?.errors?.username && (
-            <p className="text-sm text-red-600">{state.errors.username[0]}</p>
+          {getFieldError("username") && (
+            <p className="text-sm text-red-600">{getFieldError("username")}</p>
           )}
         </div>
       )}
-
-      <div className="space-y-1">
-        <label htmlFor="email" className="block text-sm font-medium">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
-        />
-        {state?.errors?.email && (
-          <p className="text-sm text-red-600">{state.errors.email[0]}</p>
-        )}
-      </div>
 
       <div className="space-y-1">
         <label htmlFor="password" className="block text-sm font-medium">
@@ -60,10 +123,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           type="password"
           autoComplete={isSignUp ? "new-password" : "current-password"}
           required
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            clearFieldError("password");
+          }}
           className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
         />
-        {state?.errors?.password && (
-          <p className="text-sm text-red-600">{state.errors.password[0]}</p>
+        {getFieldError("password") && (
+          <p className="text-sm text-red-600">{getFieldError("password")}</p>
         )}
       </div>
 
