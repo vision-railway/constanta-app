@@ -4,11 +4,13 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { CreateDisclosure } from "@/components/create-disclosure";
+import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
 import { WorkspaceCreateForm } from "@/components/workspace-create-form";
 import {
   type PendingInvite,
   WorkspaceInvites,
 } from "@/components/workspace-invites";
+import { getPersonalAccountMenu } from "@/lib/account-menu";
 import { getFavoriteCollections } from "@/lib/collections";
 import { type MemberRole, memberRoleLabels } from "@/lib/member-roles";
 import { createClient } from "@/lib/supabase/server";
@@ -20,13 +22,7 @@ function initials(name: string) {
 
 export default function WorkspacesPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center p-6">
-          <p className="text-sm text-zinc-500">Загрузка…</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<PageLoading />}>
       <WorkspacesContent />
     </Suspense>
   );
@@ -47,6 +43,7 @@ async function WorkspacesContent() {
     { data: workspaces },
     favorites,
     { data: inviteRows },
+    personalMenu,
   ] = await Promise.all([
     supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
     supabase
@@ -67,6 +64,7 @@ async function WorkspacesContent() {
       )
       .eq("invitee_id", userId)
       .order("created_at", { ascending: false }),
+    getPersonalAccountMenu(supabase, userId),
   ]);
 
   const rows = (workspaces ?? []).map((workspace) => ({
@@ -97,90 +95,74 @@ async function WorkspacesContent() {
     }));
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <header className="border-b border-zinc-200 pb-5 dark:border-zinc-800">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <Link
-              href="/"
-              aria-label="Constanta — личный аккаунт"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-5 items-center justify-center rounded bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900"
-              >
-                ∑
-              </span>
-              Constanta
-            </Link>
-            <h1 className="mt-2 text-2xl font-semibold">Пространства</h1>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Ваши команды и приглашения
-            </p>
-          </div>
+    <PageShell>
+      <PageHeader
+        title="Пространства"
+        subtitle="Ваши команды и приглашения"
+        right={
           <AccountMenu
             username={profile?.username ?? "Пользователь"}
             favoritesCount={favorites.length}
+            workspace={personalMenu}
           />
-        </div>
-      </header>
+        }
+      />
 
-      <WorkspaceInvites invites={invites} />
-
-      <CreateDisclosure
-        title="Ваши пространства"
-        description="Создавайте пространства, приглашайте участников и настраивайте роли."
-        actionLabel="Новое пространство"
-      >
-        <WorkspaceCreateForm />
-      </CreateDisclosure>
-
-      {rows.length > 0 ? (
-        <ul className="space-y-3">
-          {rows.map((workspace) => (
-            <li key={workspace.id}>
-              <Link
-                href={`/w/${workspace.slug}`}
-                className="flex items-center gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
-                    workspace.is_official
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                  }`}
+      <div className="min-w-0 space-y-6">
+        <WorkspaceInvites invites={invites} />
+        <CreateDisclosure
+          title="Ваши пространства"
+          description="Создавайте пространства, приглашайте участников и настраивайте роли."
+          actionLabel="Новое пространство"
+        >
+          <WorkspaceCreateForm />
+        </CreateDisclosure>
+        {rows.length > 0 ? (
+          <ul className="space-y-3">
+            {rows.map((workspace) => (
+              <li key={workspace.id}>
+                <Link
+                  href={`/w/${workspace.slug}`}
+                  className="flex items-center gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
                 >
-                  {initials(workspace.name)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate font-medium">{workspace.name}</p>
-                    {workspace.is_official && (
-                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                        официальное
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    /{workspace.slug}
-                  </p>
-                </div>
-                {!workspace.is_official && workspace.role && (
-                  <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                    {memberRoleLabels[workspace.role]}
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
+                      workspace.is_official
+                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                        : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                    }`}
+                  >
+                    {initials(workspace.name)}
                   </span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Пространств пока нет.
-        </p>
-      )}
-    </main>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-medium">{workspace.name}</p>
+                      {workspace.is_official && (
+                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                          официальное
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      /{workspace.slug}
+                    </p>
+                  </div>
+                  {!workspace.is_official && workspace.role && (
+                    <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      {memberRoleLabels[workspace.role]}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Пространств пока нет.
+          </p>
+        )}
+      </div>
+    </PageShell>
   );
 }

@@ -15,22 +15,11 @@ import {
   TagIcon,
   UsersIcon,
 } from "@/components/icons";
-
-export type AccountMenuWorkspace = {
-  slug: string;
-  canEdit: boolean;
-  isPersonal: boolean;
-  isOfficial: boolean;
-  isMember: boolean;
-  counts: {
-    symbols: number;
-    collections: number;
-  };
-};
+import type { AccountMenuWorkspaceData } from "@/lib/account-menu";
 
 export type AccountMenuProps = {
   username: string;
-  workspace?: AccountMenuWorkspace;
+  workspace?: AccountMenuWorkspaceData;
   favoritesCount?: number;
 };
 
@@ -219,9 +208,7 @@ export function AccountMenu({
               href="/workspaces"
               icon={<BuildingIcon />}
               label="Пространства"
-              active={
-                !workspace && !favoritesActive && !publicCollectionsActive
-              }
+              active={pathname === "/workspaces"}
               onNavigate={close}
             />
             <MenuLink
