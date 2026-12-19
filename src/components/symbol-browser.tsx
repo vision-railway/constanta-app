@@ -853,7 +853,7 @@ function LatexCode({
       <CopyButton
         text={symbol.latex}
         label={`Копировать LaTeX: ${symbol.name}`}
-        className="border-transparent bg-white/70 dark:bg-zinc-800"
+        className="bg-white dark:bg-zinc-800"
       />
     </div>
   );

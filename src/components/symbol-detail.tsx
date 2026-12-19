@@ -26,7 +26,7 @@ export function SymbolDetail({
 
   return (
     <article className="space-y-6">
-      <header className="flex flex-col items-center gap-4 pr-8 text-center">
+      <header className="flex flex-col items-center gap-4 text-center">
         <div className="flex w-full min-w-0 items-center justify-center overflow-x-auto py-2">
           <Latex
             latex={symbol.latex}

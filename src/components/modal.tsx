@@ -38,7 +38,7 @@ export function Modal({
         onClick={() => router.back()}
         className="fixed inset-0 cursor-default bg-black/50"
       />
-      <div className="relative z-10 w-full max-w-2xl rounded-xl bg-white p-6 shadow-xl dark:bg-zinc-900">
+      <div className="relative z-10 w-full max-w-2xl rounded-xl bg-white p-6 pt-12 shadow-xl dark:bg-zinc-900">
         <button
           type="button"
           onClick={() => router.back()}

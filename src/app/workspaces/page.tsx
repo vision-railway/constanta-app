@@ -2,7 +2,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { signOut } from "@/app/actions/auth";
+import { AccountMenu } from "@/components/account-menu";
 import { createClient } from "@/lib/supabase/server";
 
 const roleLabels = {
@@ -11,11 +11,16 @@ const roleLabels = {
   viewer: "наблюдатель",
 } as const;
 
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).slice(0, 2);
+  return parts.map((part) => part[0]?.toUpperCase()).join("") || "?";
+}
+
 export default function WorkspacesPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center p-6">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -35,68 +40,97 @@ async function WorkspacesContent() {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("username")
-    .eq("id", userId)
-    .maybeSingle();
-
-  const { data: workspaces } = await supabase
-    .from("workspaces")
-    .select("id, name, slug, workspace_members(role, user_id)")
-    .is("deleted_at", null)
-    .order("created_at", { ascending: true });
+  const [{ data: profile }, { data: workspaces }] = await Promise.all([
+    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
+    supabase
+      .from("workspaces")
+      .select("id, name, slug, is_official, workspace_members(role, user_id)")
+      .eq("is_personal", false)
+      .is("deleted_at", null)
+      .order("is_official", { ascending: false })
+      .order("name", { ascending: true }),
+  ]);
 
   const rows = (workspaces ?? []).map((workspace) => ({
     id: workspace.id,
     name: workspace.name,
     slug: workspace.slug,
+    is_official: workspace.is_official,
     role:
       workspace.workspace_members.find((member) => member.user_id === userId)
         ?.role ?? "viewer",
   }));
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            {profile?.username ?? "Пользователь"}
-          </h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Ваши рабочие пространства
-          </p>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
+      <header className="border-b border-zinc-200 pb-5 dark:border-zinc-800">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link
+              href="/"
+              aria-label="Constanta — личное пространство"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-5 items-center justify-center rounded bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900"
+              >
+                ∑
+              </span>
+              Constanta
+            </Link>
+            <h1 className="mt-2 text-2xl font-semibold">Пространства</h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Командные и официальные пространства
+            </p>
+          </div>
+          <AccountMenu username={profile?.username ?? "Пользователь"} />
         </div>
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Выйти
-          </button>
-        </form>
       </header>
 
-      <ul className="space-y-3">
-        {rows.map((workspace) => (
-          <li key={workspace.id}>
-            <Link
-              href={`/w/${workspace.slug}`}
-              className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-            >
-              <div>
-                <p className="font-medium">{workspace.name}</p>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  /{workspace.slug}
-                </p>
-              </div>
-              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                {roleLabels[workspace.role]}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {rows.length > 0 ? (
+        <ul className="space-y-3">
+          {rows.map((workspace) => (
+            <li key={workspace.id}>
+              <Link
+                href={`/w/${workspace.slug}`}
+                className="flex items-center gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
+                    workspace.is_official
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                      : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                  }`}
+                >
+                  {initials(workspace.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-medium">{workspace.name}</p>
+                    {workspace.is_official && (
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        официальное
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                    /{workspace.slug}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  {roleLabels[workspace.role]}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Командных пространств пока нет.
+        </p>
+      )}
     </main>
   );
 }
