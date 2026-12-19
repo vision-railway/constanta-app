@@ -37,9 +37,47 @@ export async function getEditableContext(workspaceId: string) {
     (member) => member.user_id === userId,
   )?.role;
 
-  if (workspace.is_official || (role !== "owner" && role !== "editor")) {
+  if (role !== "owner" && role !== "editor") {
     return { error: "Недостаточно прав для изменения." } as const;
   }
 
   return { supabase, workspace, role } as const;
+}
+
+export async function getManageableContext(workspaceId: string) {
+  if (!uuidPattern.test(workspaceId)) {
+    return { error: "Пространство не найдено." } as const;
+  }
+
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } =
+    await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+
+  if (claimsError || !userId) {
+    return { error: "Требуется вход." } as const;
+  }
+
+  const { data: workspace } = await supabase
+    .from("workspaces")
+    .select(
+      "id, name, slug, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
+    )
+    .eq("id", workspaceId)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!workspace) {
+    return { error: "Пространство не найдено." } as const;
+  }
+
+  const role = workspace.workspace_members.find(
+    (member) => member.user_id === userId,
+  )?.role;
+
+  if (workspace.is_personal || workspace.is_official || role !== "owner") {
+    return { error: "Недостаточно прав для управления." } as const;
+  }
+
+  return { supabase, workspace, userId } as const;
 }

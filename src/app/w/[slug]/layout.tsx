@@ -3,13 +3,8 @@ import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { getFavoriteCollections } from "@/lib/collections";
+import { memberRoleLabels } from "@/lib/member-roles";
 import { getWorkspaceContext } from "@/lib/workspaces";
-
-const roleLabels = {
-  owner: "владелец",
-  editor: "редактор",
-  viewer: "наблюдатель",
-} as const;
 
 export default function WorkspaceLayout({
   children,
@@ -41,7 +36,7 @@ async function WorkspaceShell({
 }) {
   await io();
   const { slug } = await params;
-  const { supabase, userId, workspace, role, canEdit } =
+  const { supabase, userId, workspace, role, isMember, canEdit } =
     await getWorkspaceContext(slug);
 
   const [
@@ -65,6 +60,10 @@ async function WorkspaceShell({
   ]);
 
   const symbolRows = symbols ?? [];
+  const isPersonal = workspace.is_personal;
+  const displayName = isPersonal
+    ? (profile?.username ?? workspace.name)
+    : workspace.name;
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
@@ -73,7 +72,7 @@ async function WorkspaceShell({
           <div className="min-w-0">
             <Link
               href="/"
-              aria-label="Constanta — личное пространство"
+              aria-label="Constanta — личный аккаунт"
               className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
             >
               <span
@@ -85,13 +84,17 @@ async function WorkspaceShell({
               Constanta
             </Link>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold">{workspace.name}</h1>
-              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                {roleLabels[role]}
-              </span>
+              <h1 className="text-2xl font-semibold">{displayName}</h1>
+              {!isPersonal && (
+                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  {workspace.is_official
+                    ? "официальное"
+                    : memberRoleLabels[role]}
+                </span>
+              )}
             </div>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              /{workspace.slug}
+              {isPersonal ? "Ваш личный аккаунт" : `/${workspace.slug}`}
             </p>
           </div>
           <AccountMenu
@@ -100,6 +103,9 @@ async function WorkspaceShell({
             workspace={{
               slug: workspace.slug,
               canEdit,
+              isPersonal,
+              isOfficial: workspace.is_official,
+              isMember,
               counts: {
                 symbols: symbolRows.length,
                 collections: (collections ?? []).length,

@@ -11,7 +11,8 @@ values
   ('11111111-1111-1111-1111-111111111111', 'owner@test.local', '{"username":"Owner"}'),
   ('22222222-2222-2222-2222-222222222222', 'editor@test.local', '{"username":"Editor"}'),
   ('33333333-3333-3333-3333-333333333333', 'viewer@test.local', '{"username":"Viewer"}'),
-  ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"username":"Outsider"}');
+  ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"username":"Outsider"}'),
+  ('66666666-6666-6666-6666-666666666666', 'constanta@test.local', '{"username":"Admin"}');
 
 insert into public.workspaces (id, name, slug, created_by)
 values (
@@ -24,7 +25,8 @@ values (
 insert into public.workspace_members (workspace_id, user_id, role)
 values
   ('a0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'editor'),
-  ('a0000000-0000-0000-0000-000000000001', '33333333-3333-3333-3333-333333333333', 'viewer');
+  ('a0000000-0000-0000-0000-000000000001', '33333333-3333-3333-3333-333333333333', 'viewer'),
+  ('00000000-0000-0000-0000-000000000001', '66666666-6666-6666-6666-666666666666', 'owner');
 
 insert into public.sections (id, workspace_id, name, slug, color, position)
 values
@@ -117,6 +119,22 @@ select throws_ok(
      where id = '11111111-1111-1111-1111-111111111111' $$,
   '23514', null,
   'username cannot be blank or untrimmed'
+);
+
+insert into auth.users (id, email, raw_user_meta_data)
+values (
+  '77777777-7777-7777-7777-777777777777',
+  'admin@test.local',
+  '{"username":"SiteAdmin"}'
+);
+select ok(
+  exists (
+    select 1 from public.workspaces
+    where created_by = '77777777-7777-7777-7777-777777777777'
+      and is_personal
+      and slug = 'admin-2'
+  ),
+  'registration skips reserved workspace slugs'
 );
 
 -- Editor permissions.
@@ -292,6 +310,216 @@ select is_empty(
   'cannot update official collections through the API'
 );
 
+-- Official workspace owner can curate content but cannot manage the workspace.
+reset role;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select ok(
+  exists (select 1 from public.workspaces
+          where id = '00000000-0000-0000-0000-000000000001'),
+  'any signed-in user can read the official workspace'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select lives_ok(
+  $$ insert into public.symbols (workspace_id, latex, name)
+     values ('00000000-0000-0000-0000-000000000001', 'F', 'Force') $$,
+  'official owner can create symbols in the official workspace'
+);
+select lives_ok(
+  $$ insert into public.collections (workspace_id, name, slug, visibility)
+     values ('00000000-0000-0000-0000-000000000001', 'Admin set', 'admin-set', 'public') $$,
+  'official owner can create public collections in the official workspace'
+);
+select results_eq(
+  $$ update public.collections set name = 'Official set renamed'
+     where id = 'e0000000-0000-0000-0000-000000000003' returning name $$,
+  $$ values ('Official set renamed'::text) $$,
+  'official owner can update official collections'
+);
+select is_empty(
+  $$ update public.workspaces set name = 'Hacked'
+     where id = '00000000-0000-0000-0000-000000000001' returning id $$,
+  'official owner cannot change official workspace settings'
+);
+select throws_ok(
+  $$ insert into public.workspace_members (workspace_id, user_id, role)
+     values ('00000000-0000-0000-0000-000000000001',
+             '44444444-4444-4444-4444-444444444444', 'editor') $$,
+  '42501', null,
+  'official owner cannot add members to the official workspace'
+);
+
+-- Workspace invitations and leaving.
+reset role;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select lives_ok(
+  $$ insert into public.workspace_invites (workspace_id, invitee_id, role)
+     values ('a0000000-0000-0000-0000-000000000001',
+             '44444444-4444-4444-4444-444444444444', 'editor') $$,
+  'owner can invite a user by profile id'
+);
+select throws_ok(
+  $$ insert into public.workspace_invites (workspace_id, invitee_id, role)
+     values ('a0000000-0000-0000-0000-000000000001',
+             '44444444-4444-4444-4444-444444444444', 'viewer') $$,
+  '23505', null,
+  'cannot send a duplicate invitation'
+);
+select throws_ok(
+  $$ insert into public.workspace_invites (workspace_id, invitee_id, role)
+     values ((select id from public.workspaces
+              where is_personal and created_by = auth.uid()),
+             '66666666-6666-6666-6666-666666666666', 'viewer') $$,
+  '42501', null,
+  'cannot invite users to a personal account'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select throws_ok(
+  $$ insert into public.workspace_invites (workspace_id, invitee_id, role)
+     values ('00000000-0000-0000-0000-000000000001',
+             '44444444-4444-4444-4444-444444444444', 'editor') $$,
+  '42501', null,
+  'cannot invite users to the official workspace'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select throws_ok(
+  $$ insert into public.workspace_invites (workspace_id, invitee_id, role)
+     values ('a0000000-0000-0000-0000-000000000001',
+             '66666666-6666-6666-6666-666666666666', 'viewer') $$,
+  '42501', null,
+  'editor cannot invite users to a workspace'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select is(
+  (select count(*) from public.workspace_invites
+   where invitee_id = '44444444-4444-4444-4444-444444444444'),
+  1::bigint,
+  'invitee can read their invitation'
+);
+select ok(
+  exists (select 1 from public.workspaces
+          where id = 'a0000000-0000-0000-0000-000000000001'),
+  'invitee can read the workspace they were invited to'
+);
+select results_eq(
+  $$ select public.accept_workspace_invite(
+       (select id from public.workspace_invites
+        where invitee_id = '44444444-4444-4444-4444-444444444444')
+     ) $$,
+  $$ values ('shared'::text) $$,
+  'invitee can accept an invitation'
+);
+select is(
+  (select role::text from public.workspace_members
+   where workspace_id = 'a0000000-0000-0000-0000-000000000001'
+     and user_id = '44444444-4444-4444-4444-444444444444'),
+  'editor',
+  'accepted invitation grants the requested role'
+);
+select is_empty(
+  $$ select id from public.workspace_invites
+     where invitee_id = '44444444-4444-4444-4444-444444444444' $$,
+  'accepted invitation is removed'
+);
+select ok(
+  exists (select 1 from public.collections
+          where id = 'e0000000-0000-0000-0000-000000000001'),
+  'accepted member can read private workspace collections'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select results_eq(
+  $$ update public.workspace_members set role = 'viewer'
+     where workspace_id = 'a0000000-0000-0000-0000-000000000001'
+       and user_id = '44444444-4444-4444-4444-444444444444'
+     returning role::text $$,
+  $$ values ('viewer'::text) $$,
+  'owner can change a member role'
+);
+select lives_ok(
+  $$ insert into public.workspace_invites (workspace_id, invitee_id, role)
+     values ('a0000000-0000-0000-0000-000000000001',
+             '66666666-6666-6666-6666-666666666666', 'viewer') $$,
+  'owner can invite another user'
+);
+select results_eq(
+  $$ delete from public.workspace_members
+     where workspace_id = 'a0000000-0000-0000-0000-000000000001'
+       and user_id = '44444444-4444-4444-4444-444444444444'
+     returning user_id $$,
+  $$ values ('44444444-4444-4444-4444-444444444444'::uuid) $$,
+  'owner can remove a member'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select results_eq(
+  $$ delete from public.workspace_invites
+     where invitee_id = '66666666-6666-6666-6666-666666666666'
+     returning invitee_id $$,
+  $$ values ('66666666-6666-6666-6666-666666666666'::uuid) $$,
+  'invitee can decline an invitation'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select results_eq(
+  $$ delete from public.workspace_members
+     where workspace_id = 'a0000000-0000-0000-0000-000000000001'
+       and user_id = '22222222-2222-2222-2222-222222222222'
+     returning user_id $$,
+  $$ values ('22222222-2222-2222-2222-222222222222'::uuid) $$,
+  'member can leave an ordinary workspace'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select set_config('request.jwt.claims', '', true);
+set local role authenticated;
+
+select throws_ok(
+  $$ delete from public.workspace_members
+     where workspace_id = 'a0000000-0000-0000-0000-000000000001'
+       and user_id = '11111111-1111-1111-1111-111111111111' $$,
+  '23514', null,
+  'last owner cannot leave the workspace'
+);
+
 -- Anonymous public reads.
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
@@ -367,7 +595,7 @@ select is_empty(
 
 -- Collection favorites and public imports.
 reset role;
-select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', true);
 select set_config('request.jwt.claims', '', true);
 set local role authenticated;
 

@@ -3,14 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import { CreateDisclosure } from "@/components/create-disclosure";
+import { WorkspaceCreateForm } from "@/components/workspace-create-form";
+import {
+  type PendingInvite,
+  WorkspaceInvites,
+} from "@/components/workspace-invites";
 import { getFavoriteCollections } from "@/lib/collections";
+import { type MemberRole, memberRoleLabels } from "@/lib/member-roles";
 import { createClient } from "@/lib/supabase/server";
-
-const roleLabels = {
-  owner: "владелец",
-  editor: "редактор",
-  viewer: "наблюдатель",
-} as const;
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).slice(0, 2);
@@ -41,22 +42,29 @@ async function WorkspacesContent() {
     redirect("/login");
   }
 
-  const [{ data: profile }, { data: workspaces }, favorites] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("username")
-        .eq("id", userId)
-        .maybeSingle(),
-      supabase
-        .from("workspaces")
-        .select("id, name, slug, is_official, workspace_members(role, user_id)")
-        .eq("is_personal", false)
-        .is("deleted_at", null)
-        .order("is_official", { ascending: false })
-        .order("name", { ascending: true }),
-      getFavoriteCollections(supabase, userId),
-    ]);
+  const [
+    { data: profile },
+    { data: workspaces },
+    favorites,
+    { data: inviteRows },
+  ] = await Promise.all([
+    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
+    supabase
+      .from("workspaces")
+      .select("id, name, slug, is_official, workspace_members(role, user_id)")
+      .eq("is_personal", false)
+      .is("deleted_at", null)
+      .order("is_official", { ascending: false })
+      .order("name", { ascending: true }),
+    getFavoriteCollections(supabase, userId),
+    supabase
+      .from("workspace_invites")
+      .select(
+        "id, role, workspaces!inner(name, slug, deleted_at, is_official, is_personal)",
+      )
+      .eq("invitee_id", userId)
+      .order("created_at", { ascending: false }),
+  ]);
 
   const rows = (workspaces ?? []).map((workspace) => ({
     id: workspace.id,
@@ -65,8 +73,25 @@ async function WorkspacesContent() {
     is_official: workspace.is_official,
     role:
       workspace.workspace_members.find((member) => member.user_id === userId)
-        ?.role ?? "viewer",
+        ?.role ?? null,
   }));
+
+  const invites: PendingInvite[] = (inviteRows ?? [])
+    .filter(
+      (invite) =>
+        invite.workspaces &&
+        !invite.workspaces.deleted_at &&
+        !invite.workspaces.is_personal &&
+        !invite.workspaces.is_official,
+    )
+    .map((invite) => ({
+      id: invite.id,
+      role: invite.role as MemberRole,
+      workspace: {
+        name: invite.workspaces.name,
+        slug: invite.workspaces.slug,
+      },
+    }));
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
@@ -75,7 +100,7 @@ async function WorkspacesContent() {
           <div className="min-w-0">
             <Link
               href="/"
-              aria-label="Constanta — личное пространство"
+              aria-label="Constanta — личный аккаунт"
               className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
             >
               <span
@@ -88,7 +113,7 @@ async function WorkspacesContent() {
             </Link>
             <h1 className="mt-2 text-2xl font-semibold">Пространства</h1>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Командные и официальные пространства
+              Официальное пространство и ваши команды
             </p>
           </div>
           <AccountMenu
@@ -97,6 +122,16 @@ async function WorkspacesContent() {
           />
         </div>
       </header>
+
+      <WorkspaceInvites invites={invites} />
+
+      <CreateDisclosure
+        title="Ваши пространства"
+        description="Создавайте пространства, приглашайте участников и настраивайте роли."
+        actionLabel="Новое пространство"
+      >
+        <WorkspaceCreateForm />
+      </CreateDisclosure>
 
       {rows.length > 0 ? (
         <ul className="space-y-3">
@@ -129,16 +164,18 @@ async function WorkspacesContent() {
                     /{workspace.slug}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                  {roleLabels[workspace.role]}
-                </span>
+                {!workspace.is_official && workspace.role && (
+                  <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    {memberRoleLabels[workspace.role]}
+                  </span>
+                )}
               </Link>
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Командных пространств пока нет.
+          Пространств пока нет.
         </p>
       )}
     </main>

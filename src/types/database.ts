@@ -399,40 +399,45 @@ export type Database = {
       };
       workspace_invites: {
         Row: {
-          accepted_at: string | null;
           created_at: string;
-          email: string;
-          expires_at: string;
           id: string;
           invited_by: string | null;
+          invitee_id: string;
           role: Database["public"]["Enums"]["member_role"];
-          token_hash: string;
           workspace_id: string;
         };
         ComputedFields: never;
         Insert: {
-          accepted_at?: string | null;
           created_at?: string;
-          email: string;
-          expires_at?: string;
           id?: string;
           invited_by?: string | null;
+          invitee_id: string;
           role?: Database["public"]["Enums"]["member_role"];
-          token_hash: string;
           workspace_id: string;
         };
         Update: {
-          accepted_at?: string | null;
           created_at?: string;
-          email?: string;
-          expires_at?: string;
           id?: string;
           invited_by?: string | null;
+          invitee_id?: string;
           role?: Database["public"]["Enums"]["member_role"];
-          token_hash?: string;
           workspace_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "workspace_invites_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_invites_invitee_id_fkey";
+            columns: ["invitee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "workspace_invites_workspace_id_fkey";
             columns: ["workspace_id"];
@@ -520,6 +525,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      accept_workspace_invite: {
+        Args: { p_invite_id: string };
+        Returns: string;
+      };
       delete_workspace: {
         Args: { p_workspace_id: string };
         Returns: undefined;

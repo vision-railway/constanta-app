@@ -44,7 +44,7 @@ async function FavoritesContent() {
           <div className="min-w-0">
             <Link
               href="/"
-              aria-label="Constanta — личное пространство"
+              aria-label="Constanta — личный аккаунт"
               className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
             >
               <span

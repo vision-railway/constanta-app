@@ -12,7 +12,9 @@ export async function getWorkspaceContext(slug: string) {
 
   const { data: workspace } = await supabase
     .from("workspaces")
-    .select("id, name, slug, is_official, workspace_members(user_id, role)")
+    .select(
+      "id, name, slug, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
+    )
     .eq("slug", slug)
     .is("deleted_at", null)
     .maybeSingle();
@@ -21,15 +23,19 @@ export async function getWorkspaceContext(slug: string) {
     notFound();
   }
 
-  const role =
-    workspace.workspace_members.find((member) => member.user_id === userId)
-      ?.role ?? "viewer";
+  const membership = workspace.workspace_members.find(
+    (member) => member.user_id === userId,
+  );
+  const role = membership?.role ?? "viewer";
 
   return {
     supabase,
     userId,
     workspace,
     role,
-    canEdit: !workspace.is_official && (role === "owner" || role === "editor"),
+    isMember: Boolean(membership),
+    canEdit: role === "owner" || role === "editor",
+    canManage:
+      !workspace.is_personal && !workspace.is_official && role === "owner",
   };
 }

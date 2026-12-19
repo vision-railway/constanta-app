@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
-  addSymbolToCollection,
   forkCollection,
   removeSymbolFromCollection,
 } from "@/app/actions/collections";
-import { CollectionForm } from "@/components/collection-form";
+import { CollectionActions } from "@/components/collection-form";
+import { TrashIcon } from "@/components/icons";
 import { Latex } from "@/components/math";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
@@ -37,40 +37,30 @@ async function CollectionContent({
   const { supabase, userId, workspace, canEdit } =
     await getWorkspaceContext(slug);
 
-  const [
-    { data: collection },
-    { data: items },
-    { data: allSymbols },
-    { data: workspaces },
-  ] = await Promise.all([
-    supabase
-      .from("collections")
-      .select("id, name, slug, description, visibility")
-      .eq("id", id)
-      .eq("workspace_id", workspace.id)
-      .is("deleted_at", null)
-      .maybeSingle(),
-    supabase
-      .from("collection_symbols")
-      .select(
-        "symbol_id, position, symbols(id, latex, name, deleted_at, sections(name, color))",
-      )
-      .eq("collection_id", id)
-      .eq("workspace_id", workspace.id)
-      .order("position", { ascending: true }),
-    supabase
-      .from("symbols")
-      .select("id, latex, name")
-      .eq("workspace_id", workspace.id)
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    supabase
-      .from("workspaces")
-      .select("id, name, slug, workspace_members!inner(user_id, role)")
-      .eq("workspace_members.user_id", userId)
-      .eq("is_official", false)
-      .is("deleted_at", null),
-  ]);
+  const [{ data: collection }, { data: items }, { data: workspaces }] =
+    await Promise.all([
+      supabase
+        .from("collections")
+        .select("id, name, slug, description, visibility")
+        .eq("id", id)
+        .eq("workspace_id", workspace.id)
+        .is("deleted_at", null)
+        .maybeSingle(),
+      supabase
+        .from("collection_symbols")
+        .select(
+          "symbol_id, position, symbols(id, latex, name, deleted_at, sections(name, color))",
+        )
+        .eq("collection_id", id)
+        .eq("workspace_id", workspace.id)
+        .order("position", { ascending: true }),
+      supabase
+        .from("workspaces")
+        .select("id, name, slug, workspace_members!inner(user_id, role)")
+        .eq("workspace_members.user_id", userId)
+        .eq("is_official", false)
+        .is("deleted_at", null),
+    ]);
 
   if (!collection) {
     notFound();
@@ -78,10 +68,6 @@ async function CollectionContent({
 
   const rows = (items ?? []).filter(
     (item) => item.symbols && !item.symbols.deleted_at,
-  );
-  const presentIds = new Set(rows.map((item) => item.symbol_id));
-  const available = (allSymbols ?? []).filter(
-    (symbol) => !presentIds.has(symbol.id),
   );
   const forkTargets = (workspaces ?? []).filter(
     (target) =>
@@ -118,42 +104,23 @@ async function CollectionContent({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-start gap-2">
           <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {collection.visibility === "public" ? "публичная" : "приватная"}
           </span>
+          {canEdit && (
+            <CollectionActions
+              workspaceId={workspace.id}
+              collection={{
+                id: collection.id,
+                name: collection.name,
+                description: collection.description,
+                visibility: collection.visibility,
+              }}
+            />
+          )}
         </div>
       </div>
-
-      {canEdit && (
-        <form
-          action={addSymbolToCollection}
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
-        >
-          <input type="hidden" name="workspace_id" value={workspace.id} />
-          <input type="hidden" name="collection_id" value={collection.id} />
-          <select
-            name="symbol_id"
-            required
-            aria-label="Символ"
-            className="min-w-48 flex-1 rounded-md border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
-          >
-            <option value="">Добавить символ…</option>
-            {available.map((symbol) => (
-              <option key={symbol.id} value={symbol.id}>
-                {symbol.name} — {symbol.latex}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            disabled={available.length === 0}
-            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
-            Добавить
-          </button>
-        </form>
-      )}
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">Символы</h2>
@@ -198,9 +165,11 @@ async function CollectionContent({
                       <input type="hidden" name="symbol_id" value={symbol.id} />
                       <button
                         type="submit"
-                        className="text-sm text-red-600 underline"
+                        aria-label={`Убрать ${symbol.name} из коллекции`}
+                        title="Убрать из коллекции"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                       >
-                        Убрать
+                        <TrashIcon />
                       </button>
                     </form>
                   )}
@@ -242,25 +211,6 @@ async function CollectionContent({
             Скопировать
           </button>
         </form>
-      )}
-
-      {canEdit && (
-        <details className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <summary className="cursor-pointer text-sm font-medium">
-            Настройки коллекции
-          </summary>
-          <div className="mt-4">
-            <CollectionForm
-              workspaceId={workspace.id}
-              collection={{
-                id: collection.id,
-                name: collection.name,
-                description: collection.description,
-                visibility: collection.visibility,
-              }}
-            />
-          </div>
-        </details>
       )}
     </main>
   );

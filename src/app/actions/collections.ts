@@ -142,33 +142,6 @@ export async function deleteCollection(
   redirect(`/w/${workspace.slug}/collections`);
 }
 
-export async function addSymbolToCollection(formData: FormData) {
-  const symbolId = getString(formData, "symbol_id");
-  const collectionId = getString(formData, "collection_id");
-  if (!uuidPattern.test(symbolId) || !uuidPattern.test(collectionId)) return;
-
-  const context = await getEditableContext(getString(formData, "workspace_id"));
-  if ("error" in context) return;
-
-  const { supabase, workspace } = context;
-  const { data: last } = await supabase
-    .from("collection_symbols")
-    .select("position")
-    .eq("collection_id", collectionId)
-    .order("position", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  await supabase.from("collection_symbols").insert({
-    workspace_id: workspace.id,
-    collection_id: collectionId,
-    symbol_id: symbolId,
-    position: (last?.position ?? -1) + 1,
-  });
-
-  revalidatePath(`/w/${workspace.slug}/collections/${collectionId}`);
-}
-
 export async function removeSymbolFromCollection(formData: FormData) {
   const symbolId = getString(formData, "symbol_id");
   const collectionId = getString(formData, "collection_id");
@@ -338,7 +311,7 @@ export async function forkPublicCollection(
   }
 
   const target = await getPersonalWorkspace(supabase, userId);
-  if (!target) return { error: "Личное пространство не найдено." };
+  if (!target) return { error: "Личный аккаунт не найден." };
 
   const { data: newId, error } = await supabase.rpc("fork_collection", {
     p_collection_id: collectionId,

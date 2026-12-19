@@ -1,15 +1,36 @@
 "use client";
 
-import { type FormEvent, useActionState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  type FormEvent,
+  useActionState,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import {
   type CollectionFormState,
   createCollection,
   deleteCollection,
   updateCollection,
 } from "@/app/actions/collections";
+import { Dialog } from "@/components/dialog";
+import { PencilIcon, TrashIcon } from "@/components/icons";
 
 const inputClass =
   "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
+
+const primaryButtonClass =
+  "rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
+
+const secondaryButtonClass =
+  "rounded-md border border-zinc-300 px-3.5 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
+
+const iconButtonClass =
+  "inline-flex size-8 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100";
+
+const publishConfirm =
+  "Названия, LaTeX и заметки символов этой коллекции станут видны всем, включая незалогиненных. Продолжить?";
 
 export type CollectionFormData = {
   id: string;
@@ -18,135 +39,316 @@ export type CollectionFormData = {
   visibility: "private" | "public";
 };
 
-export function CollectionForm({
+function CollectionFields({
   workspaceId,
   collection,
+  isPrivate,
+  onPrivateChange,
 }: {
   workspaceId: string;
   collection?: CollectionFormData;
+  isPrivate: boolean;
+  onPrivateChange: (value: boolean) => void;
 }) {
-  const action = collection ? updateCollection : createCollection;
+  const nameId = useId();
+  const descriptionId = useId();
+  const visibilityId = useId();
+
+  return (
+    <>
+      <input type="hidden" name="workspace_id" value={workspaceId} />
+      {collection && <input type="hidden" name="id" value={collection.id} />}
+      <input
+        type="hidden"
+        name="visibility"
+        value={isPrivate ? "private" : "public"}
+      />
+
+      <div className="space-y-1.5">
+        <label htmlFor={nameId} className="block text-sm font-medium">
+          Название
+        </label>
+        <input
+          id={nameId}
+          name="name"
+          required
+          maxLength={100}
+          defaultValue={collection?.name ?? ""}
+          className={inputClass}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor={descriptionId} className="block text-sm font-medium">
+          Описание
+        </label>
+        <textarea
+          id={descriptionId}
+          name="description"
+          rows={2}
+          maxLength={2000}
+          defaultValue={collection?.description ?? ""}
+          className={inputClass}
+        />
+      </div>
+
+      <label
+        htmlFor={visibilityId}
+        className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+      >
+        <input
+          id={visibilityId}
+          type="checkbox"
+          checked={isPrivate}
+          onChange={(event) => onPrivateChange(event.target.checked)}
+          className="mt-0.5 size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
+        />
+        <span>
+          <span className="block text-sm font-medium">Приватная</span>
+          <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+            Видна только участникам пространства. Снимите галочку, чтобы открыть
+            коллекцию всем.
+          </span>
+        </span>
+      </label>
+    </>
+  );
+}
+
+export function CollectionForm({ workspaceId }: { workspaceId: string }) {
   const [state, formAction, pending] = useActionState<
     CollectionFormState,
     FormData
-  >(action, undefined);
-  const [deleteState, deleteAction, deletePending] = useActionState<
-    CollectionFormState,
-    FormData
-  >(deleteCollection, undefined);
+  >(createCollection, undefined);
+  const [isPrivate, setIsPrivate] = useState(true);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    const formData = new FormData(event.currentTarget);
-    const visibility = formData.get("visibility");
-    const wasPublic = collection?.visibility === "public";
+    if (!isPrivate && !window.confirm(publishConfirm)) {
+      event.preventDefault();
+    }
+  }
+
+  return (
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-4">
+      <CollectionFields
+        workspaceId={workspaceId}
+        isPrivate={isPrivate}
+        onPrivateChange={setIsPrivate}
+      />
+      {state?.error && (
+        <p role="alert" className="text-sm text-red-600">
+          {state.error}
+        </p>
+      )}
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "Создание…" : "Создать коллекцию"}
+      </button>
+    </form>
+  );
+}
+
+function CollectionEditDialog({
+  workspaceId,
+  collection,
+  onClose,
+}: {
+  workspaceId: string;
+  collection: CollectionFormData;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [state, formAction, pending] = useActionState<
+    CollectionFormState,
+    FormData
+  >(updateCollection, undefined);
+  const [isPrivate, setIsPrivate] = useState(
+    collection.visibility === "private",
+  );
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!state?.success) return;
+    router.refresh();
+    onClose();
+  }, [state?.success, router, onClose]);
+
+  const closeIfIdle = () => {
+    if (!pending) onClose();
+  };
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     if (
-      visibility === "public" &&
-      !wasPublic &&
-      !window.confirm(
-        "Названия, LaTeX и заметки символов этой коллекции станут видны всем, включая незалогиненных. Продолжить?",
-      )
+      !isPrivate &&
+      collection.visibility !== "public" &&
+      !window.confirm(publishConfirm)
     ) {
       event.preventDefault();
     }
   }
 
   return (
-    <div className="space-y-3">
-      <form action={formAction} onSubmit={handleSubmit} className="space-y-3">
-        <input type="hidden" name="workspace_id" value={workspaceId} />
-        {collection && <input type="hidden" name="id" value={collection.id} />}
-        <div className="space-y-1">
-          <label
-            htmlFor={`collection-name-${collection?.id ?? "new"}`}
-            className="block text-sm font-medium"
+    <Dialog onClose={closeIfIdle} labelledBy={titleId}>
+      <form action={formAction} onSubmit={handleSubmit} className="space-y-5">
+        <h2 id={titleId} className="pr-8 text-lg font-semibold">
+          Редактировать коллекцию
+        </h2>
+        <CollectionFields
+          workspaceId={workspaceId}
+          collection={collection}
+          isPrivate={isPrivate}
+          onPrivateChange={setIsPrivate}
+        />
+        {state?.error && (
+          <p
+            role="alert"
+            className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
           >
-            Название
-          </label>
-          <input
-            id={`collection-name-${collection?.id ?? "new"}`}
-            name="name"
-            required
-            maxLength={100}
-            defaultValue={collection?.name ?? ""}
-            className={inputClass}
-          />
-        </div>
-        <div className="space-y-1">
-          <label
-            htmlFor={`collection-description-${collection?.id ?? "new"}`}
-            className="block text-sm font-medium"
+            {state.error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={closeIfIdle}
+            disabled={pending}
+            className={secondaryButtonClass}
           >
-            Описание
-          </label>
-          <textarea
-            id={`collection-description-${collection?.id ?? "new"}`}
-            name="description"
-            rows={2}
-            maxLength={2000}
-            defaultValue={collection?.description ?? ""}
-            className={inputClass}
-          />
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <label
-              htmlFor={`collection-visibility-${collection?.id ?? "new"}`}
-              className="block text-sm font-medium"
-            >
-              Видимость
-            </label>
-            <select
-              id={`collection-visibility-${collection?.id ?? "new"}`}
-              name="visibility"
-              defaultValue={collection?.visibility ?? "private"}
-              className={inputClass}
-            >
-              <option value="private">
-                Приватная — видят участники пространства
-              </option>
-              <option value="public">Публичная — видят все</option>
-            </select>
-          </div>
+            Отмена
+          </button>
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            className={primaryButtonClass}
           >
-            {pending
-              ? "Подождите…"
-              : collection
-                ? "Сохранить"
-                : "Создать коллекцию"}
+            {pending ? "Сохранение…" : "Сохранить"}
           </button>
         </div>
-        {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
-        {state?.success && (
-          <p className="text-sm text-emerald-600">Сохранено.</p>
-        )}
       </form>
+    </Dialog>
+  );
+}
 
-      {collection && (
-        <form
-          action={deleteAction}
-          onSubmit={(event) => {
-            if (!window.confirm(`Удалить коллекцию «${collection.name}»?`)) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <input type="hidden" name="workspace_id" value={workspaceId} />
-          <input type="hidden" name="id" value={collection.id} />
+function CollectionDeleteDialog({
+  workspaceId,
+  collection,
+  onClose,
+}: {
+  workspaceId: string;
+  collection: CollectionFormData;
+  onClose: () => void;
+}) {
+  const [state, formAction, pending] = useActionState<
+    CollectionFormState,
+    FormData
+  >(deleteCollection, undefined);
+  const titleId = useId();
+
+  const closeIfIdle = () => {
+    if (!pending) onClose();
+  };
+
+  return (
+    <Dialog
+      onClose={closeIfIdle}
+      labelledBy={titleId}
+      panelClassName="max-w-md"
+    >
+      <form action={formAction} className="space-y-5">
+        <input type="hidden" name="workspace_id" value={workspaceId} />
+        <input type="hidden" name="id" value={collection.id} />
+
+        <div className="flex items-start gap-4">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400"
+          >
+            <TrashIcon className="size-5" />
+          </span>
+          <div className="min-w-0 space-y-1.5">
+            <h2 id={titleId} className="pr-8 text-lg font-semibold">
+              Удалить коллекцию?
+            </h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Коллекция «{collection.name}» будет удалена. Символы останутся в
+              пространстве, а публичная ссылка перестанет работать.
+            </p>
+          </div>
+        </div>
+
+        {state?.error && (
+          <p
+            role="alert"
+            className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {state.error}
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={closeIfIdle}
+            disabled={pending}
+            className={secondaryButtonClass}
+          >
+            Отмена
+          </button>
           <button
             type="submit"
-            disabled={deletePending}
-            className="text-sm text-red-600 underline disabled:opacity-50"
+            disabled={pending}
+            className="rounded-md bg-red-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
           >
-            {deletePending ? "Удаление…" : "Удалить коллекцию"}
+            {pending ? "Удаление…" : "Удалить"}
           </button>
-          {deleteState?.error && (
-            <p className="text-sm text-red-600">{deleteState.error}</p>
-          )}
-        </form>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export function CollectionActions({
+  workspaceId,
+  collection,
+}: {
+  workspaceId: string;
+  collection: CollectionFormData;
+}) {
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <button
+        type="button"
+        onClick={() => setDialog("edit")}
+        aria-label={`Редактировать коллекцию: ${collection.name}`}
+        title="Редактировать коллекцию"
+        className={iconButtonClass}
+      >
+        <PencilIcon />
+      </button>
+      <button
+        type="button"
+        onClick={() => setDialog("delete")}
+        aria-label={`Удалить коллекцию: ${collection.name}`}
+        title="Удалить коллекцию"
+        className={`${iconButtonClass} hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-400`}
+      >
+        <TrashIcon />
+      </button>
+
+      {dialog === "edit" && (
+        <CollectionEditDialog
+          workspaceId={workspaceId}
+          collection={collection}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === "delete" && (
+        <CollectionDeleteDialog
+          workspaceId={workspaceId}
+          collection={collection}
+          onClose={() => setDialog(null)}
+        />
       )}
     </div>
   );

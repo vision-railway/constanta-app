@@ -12,11 +12,15 @@ import {
   SigmaIcon,
   StarIcon,
   TagIcon,
+  UsersIcon,
 } from "@/components/icons";
 
 export type AccountMenuWorkspace = {
   slug: string;
   canEdit: boolean;
+  isPersonal: boolean;
+  isOfficial: boolean;
+  isMember: boolean;
   counts: {
     symbols: number;
     collections: number;
@@ -173,6 +177,7 @@ export function AccountMenu({
     base !== null && pathname.startsWith(`${base}/collections`);
   const sectionsActive = base !== null && pathname === `${base}/sections`;
   const tagsActive = base !== null && pathname === `${base}/tags`;
+  const settingsActive = base !== null && pathname === `${base}/settings`;
 
   return (
     <div ref={menuRef} className="relative shrink-0">
@@ -227,7 +232,7 @@ export function AccountMenu({
               <MenuLink
                 href="/"
                 icon={<SigmaIcon />}
-                label="Личное пространство"
+                label="Личный аккаунт"
                 onNavigate={close}
               />
             )}
@@ -238,7 +243,9 @@ export function AccountMenu({
               <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
 
               <div className="space-y-0.5">
-                <GroupTitle>Пространство</GroupTitle>
+                <GroupTitle>
+                  {workspace.isPersonal ? "Личный аккаунт" : "Пространство"}
+                </GroupTitle>
                 <MenuLink
                   href={base}
                   icon={<SigmaIcon />}
@@ -255,6 +262,17 @@ export function AccountMenu({
                   active={collectionsActive}
                   onNavigate={close}
                 />
+                {!workspace.isPersonal &&
+                  !workspace.isOfficial &&
+                  workspace.isMember && (
+                    <MenuLink
+                      href={`${base}/settings`}
+                      icon={<UsersIcon />}
+                      label="Участники и настройки"
+                      active={settingsActive}
+                      onNavigate={close}
+                    />
+                  )}
               </div>
 
               {workspace.canEdit && (
