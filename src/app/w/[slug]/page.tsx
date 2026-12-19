@@ -1,5 +1,7 @@
 import { io } from "next/cache";
+import Link from "next/link";
 import { Suspense } from "react";
+import { PlusIcon } from "@/components/icons";
 import { SymbolBrowser } from "@/components/symbol-browser";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
@@ -31,7 +33,7 @@ async function WorkspaceContent({
     supabase
       .from("symbols")
       .select(
-        "id, latex, name, aliases, kind, value, unit, updated_at, sections(name, color), symbol_tags(tags(name))",
+        "id, latex, name, aliases, kind, value, unit, created_at, updated_at, sections(name, color), symbol_tags(tags(name))",
       )
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null)
@@ -48,6 +50,7 @@ async function WorkspaceContent({
     kind: symbol.kind,
     value: symbol.value,
     unit: symbol.unit,
+    created_at: symbol.created_at,
     updated_at: symbol.updated_at,
     section: symbol.sections,
     tags: symbol.symbol_tags
@@ -58,11 +61,22 @@ async function WorkspaceContent({
 
   return (
     <main className="flex flex-col gap-5">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-semibold">Символы</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {rows.length} шт.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold">Символы</h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {rows.length} шт.
+          </p>
+        </div>
+        {canEdit && (
+          <Link
+            href={`/w/${workspace.slug}/new-symbol`}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          >
+            <PlusIcon />
+            Новый символ
+          </Link>
+        )}
       </div>
       <Suspense fallback={null}>
         <SymbolBrowser

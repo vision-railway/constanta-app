@@ -1,34 +1,124 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { CheckIcon, GridIcon, ListIcon, SortIcon } from "@/components/icons";
 import { Latex } from "@/components/math";
 import { symbolKindLabels, symbolKinds } from "@/lib/validation/symbols";
+
+type SymbolKind = (typeof symbolKinds)[number];
+type SortOption = "updated" | "created" | "name";
+type ViewMode = "list" | "cards";
+type GroupKey = "sections" | "kinds" | "tags";
+type GroupSelection = string[] | null;
 
 export type BrowserSymbol = {
   id: string;
   latex: string;
   name: string;
   aliases: string[];
-  kind: keyof typeof symbolKindLabels | null;
+  kind: SymbolKind | null;
   value: string | null;
   unit: string | null;
+  created_at: string;
   updated_at: string;
   section: { name: string; color: string | null } | null;
   tags: string[];
   is_favorite: boolean;
 };
 
-const controlClass =
-  "rounded-md border border-zinc-300 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
+type Filters = {
+  q: string;
+  sections: GroupSelection;
+  kinds: GroupSelection;
+  tags: GroupSelection;
+  favorites: boolean;
+  sort: SortOption;
+  view: ViewMode;
+};
 
-const filterItemClass = (active: boolean) =>
-  `flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors ${
-    active
-      ? "bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-      : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
-  }`;
+const sortLabels: Record<SortOption, string> = {
+  updated: "По дате изменения",
+  created: "По дате добавления",
+  name: "По названию",
+};
+
+const sortOptions: { value: SortOption; label: string }[] = [
+  { value: "updated", label: sortLabels.updated },
+  { value: "created", label: sortLabels.created },
+  { value: "name", label: sortLabels.name },
+];
+
+const defaultFilters: Filters = {
+  q: "",
+  sections: null,
+  kinds: null,
+  tags: null,
+  favorites: false,
+  sort: "updated",
+  view: "list",
+};
+
+function parseGroup(params: URLSearchParams, key: string): GroupSelection {
+  const values = params.getAll(key);
+  if (values.length === 0) return null;
+  return Array.from(new Set(values.filter((value) => value !== "")));
+}
+
+function parseFilters(params: URLSearchParams): Filters {
+  const sort = params.get("sort");
+  const view = params.get("view");
+  return {
+    q: params.get("q") ?? "",
+    sections: parseGroup(params, "section"),
+    kinds: parseGroup(params, "kind"),
+    tags: parseGroup(params, "tag"),
+    favorites: params.get("favorites") === "1",
+    sort: sort === "created" || sort === "name" ? sort : "updated",
+    view: view === "cards" ? "cards" : "list",
+  };
+}
+
+function serializeFilters(filters: Filters) {
+  const params = new URLSearchParams();
+  if (filters.q !== "") params.set("q", filters.q);
+
+  const groups: [string, GroupSelection][] = [
+    ["section", filters.sections],
+    ["kind", filters.kinds],
+    ["tag", filters.tags],
+  ];
+  for (const [key, values] of groups) {
+    if (values === null) continue;
+    if (values.length === 0) {
+      params.append(key, "");
+      continue;
+    }
+    for (const value of values) params.append(key, value);
+  }
+
+  if (filters.favorites) params.set("favorites", "1");
+  if (filters.sort !== defaultFilters.sort) params.set("sort", filters.sort);
+  if (filters.view !== defaultFilters.view) params.set("view", filters.view);
+  return params.toString();
+}
+
+function getWindowSearch() {
+  return new URLSearchParams(window.location.search).toString();
+}
+
+function matchesGroup(selection: GroupSelection, values: string[]) {
+  if (selection === null) return true;
+  if (selection.length === 0) return false;
+  return values.some((value) => selection.includes(value));
+}
+
+function isGroupAll(selection: GroupSelection, options: readonly string[]) {
+  return (
+    selection === null || options.every((option) => selection.includes(option))
+  );
+}
 
 export function SymbolBrowser({
   workspaceSlug,
@@ -39,67 +129,108 @@ export function SymbolBrowser({
   canEdit: boolean;
   symbols: BrowserSymbol[];
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [filters, setFilters] = useState<Filters>(() =>
+    parseFilters(searchParams),
+  );
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
 
-  const q = searchParams.get("q") ?? "";
-  const section = searchParams.get("section") ?? "";
-  const tag = searchParams.get("tag") ?? "";
-  const kind = searchParams.get("kind") ?? "";
-  const favoritesOnly = searchParams.get("favorites") === "1";
-  const sort = searchParams.get("sort") ?? "updated";
-  const view = searchParams.get("view") ?? "list";
+  const previousFiltersRef = useRef(filters);
+  const lastSeenSearchRef = useRef(searchParams.toString());
+  const searchString = searchParams.toString();
 
-  function setParam(key: string, value: string) {
-    const next = new URLSearchParams(searchParams.toString());
-    if (
-      value === "" ||
-      (key === "sort" && value === "updated") ||
-      (key === "view" && value === "list")
-    ) {
-      next.delete(key);
-    } else {
-      next.set(key, value);
+  useEffect(() => {
+    const previous = previousFiltersRef.current;
+    previousFiltersRef.current = filters;
+    if (previous === filters) return;
+
+    const serialized = serializeFilters(filters);
+    if (serialized === getWindowSearch()) return;
+
+    const onlyQueryChanged =
+      previous.q !== filters.q &&
+      previous.sections === filters.sections &&
+      previous.kinds === filters.kinds &&
+      previous.tags === filters.tags &&
+      previous.favorites === filters.favorites &&
+      previous.sort === filters.sort &&
+      previous.view === filters.view;
+
+    const apply = () => {
+      const next = serializeFilters(filters);
+      if (next === getWindowSearch()) return;
+      window.history.replaceState(
+        null,
+        "",
+        next ? `${pathname}?${next}` : pathname,
+      );
+    };
+
+    if (onlyQueryChanged) {
+      const timer = window.setTimeout(apply, 250);
+      return () => window.clearTimeout(timer);
     }
-    const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
-  }
+    apply();
+  }, [filters, pathname]);
 
-  function resetFilters() {
-    const next = new URLSearchParams(searchParams.toString());
-    for (const key of ["q", "section", "tag", "kind", "favorites"]) {
-      next.delete(key);
+  useEffect(() => {
+    if (searchString === lastSeenSearchRef.current) return;
+    lastSeenSearchRef.current = searchString;
+    if (searchString !== getWindowSearch()) return;
+    if (searchString === serializeFilters(filtersRef.current)) return;
+    setFilters(parseFilters(new URLSearchParams(searchString)));
+  }, [searchString]);
+
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sortOpen) return;
+
+    function onPointerDown(event: PointerEvent) {
+      if (!sortRef.current?.contains(event.target as Node)) {
+        setSortOpen(false);
+      }
     }
-    const query = next.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
-  }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setSortOpen(false);
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [sortOpen]);
 
   const sections = useMemo(
     () =>
       [
         ...new Map(
           symbols
-            .filter((s) => s.section)
-            .map((s) => [
-              s.section?.name ?? "",
+            .filter((symbol) => symbol.section)
+            .map((symbol) => [
+              symbol.section?.name ?? "",
               {
-                name: s.section?.name ?? "",
-                color: s.section?.color ?? null,
+                name: symbol.section?.name ?? "",
+                color: symbol.section?.color ?? null,
               },
             ]),
         ).values(),
       ].sort((a, b) => a.name.localeCompare(b.name, "ru")),
     [symbols],
   );
+  const sectionNames = useMemo(
+    () => sections.map((section) => section.name),
+    [sections],
+  );
 
   const tags = useMemo(
     () =>
-      [...new Set(symbols.flatMap((s) => s.tags))].sort((a, b) =>
+      [...new Set(symbols.flatMap((symbol) => symbol.tags))].sort((a, b) =>
         a.localeCompare(b, "ru"),
       ),
     [symbols],
@@ -138,13 +269,23 @@ export function SymbolBrowser({
     return counts;
   }, [symbols]);
 
+  const deferredQ = useDeferredValue(filters.q);
   const visible = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = deferredQ.trim().toLowerCase();
     const filtered = symbols.filter((symbol) => {
-      if (section && symbol.section?.name !== section) return false;
-      if (tag && !symbol.tags.includes(tag)) return false;
-      if (kind && symbol.kind !== kind) return false;
-      if (favoritesOnly && !symbol.is_favorite) return false;
+      if (
+        !matchesGroup(
+          filters.sections,
+          symbol.section ? [symbol.section.name] : [],
+        )
+      ) {
+        return false;
+      }
+      if (!matchesGroup(filters.kinds, symbol.kind ? [symbol.kind] : [])) {
+        return false;
+      }
+      if (!matchesGroup(filters.tags, symbol.tags)) return false;
+      if (filters.favorites && !symbol.is_favorite) return false;
       if (!needle) return true;
       return (
         symbol.name.toLowerCase().includes(needle) ||
@@ -152,58 +293,111 @@ export function SymbolBrowser({
         symbol.aliases.some((alias) => alias.toLowerCase().includes(needle))
       );
     });
-    if (sort === "name") {
+
+    if (filters.sort === "name") {
       return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "ru"));
     }
-    return filtered;
-  }, [symbols, q, section, tag, kind, favoritesOnly, sort]);
+    const field = filters.sort === "created" ? "created_at" : "updated_at";
+    return [...filtered].sort(
+      (a, b) => Date.parse(b[field]) - Date.parse(a[field]),
+    );
+  }, [
+    symbols,
+    filters.sections,
+    filters.kinds,
+    filters.tags,
+    filters.favorites,
+    filters.sort,
+    deferredQ,
+  ]);
 
-  const activeFilterCount = [
-    q,
-    section,
-    tag,
-    kind,
-    favoritesOnly ? "1" : "",
-  ].filter(Boolean).length;
+  function toggleOption(
+    key: GroupKey,
+    option: string,
+    options: readonly string[],
+    checked: boolean,
+  ) {
+    setFilters((prev) => {
+      const current = prev[key] === null ? [...options] : [...prev[key]];
+      const next = checked
+        ? Array.from(new Set([...current, option]))
+        : current.filter((value) => value !== option);
+      const allSelected =
+        options.length > 0 && options.every((value) => next.includes(value));
+      return { ...prev, [key]: allSelected ? null : next };
+    });
+  }
+
+  function resetFilters() {
+    setFilters((prev) => ({
+      ...prev,
+      q: "",
+      sections: null,
+      kinds: null,
+      tags: null,
+      favorites: false,
+    }));
+  }
+
+  const allGroups: {
+    key: GroupKey;
+    label: string;
+    options: readonly string[];
+  }[] = [
+    { key: "sections", label: "Раздел", options: sectionNames },
+    { key: "kinds", label: "Тип", options: symbolKinds },
+    { key: "tags", label: "Тег", options: tags },
+  ];
+  const narrowedGroups = allGroups.filter(
+    (group) => !isGroupAll(filters[group.key], group.options),
+  );
+
+  const activeFilterCount =
+    (filters.q.trim() ? 1 : 0) +
+    (filters.favorites ? 1 : 0) +
+    narrowedGroups.length;
   const hasFilters = activeFilterCount > 0;
+  const hasEmptyGroup =
+    filters.sections?.length === 0 ||
+    filters.kinds?.length === 0 ||
+    filters.tags?.length === 0;
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
-  if (q) {
+  if (filters.q.trim()) {
     activeChips.push({
       key: "q",
-      label: `Поиск: ${q}`,
-      clear: () => setParam("q", ""),
+      label: `Поиск: ${filters.q}`,
+      clear: () => setFilters((prev) => ({ ...prev, q: "" })),
     });
   }
-  if (section) {
-    activeChips.push({
-      key: "section",
-      label: `Раздел: ${section}`,
-      clear: () => setParam("section", ""),
-    });
-  }
-  if (tag) {
-    activeChips.push({
-      key: "tag",
-      label: `Тег: ${tag}`,
-      clear: () => setParam("tag", ""),
-    });
-  }
-  if (kind) {
-    activeChips.push({
-      key: "kind",
-      label: `Тип: ${
-        symbolKindLabels[kind as keyof typeof symbolKindLabels] ?? kind
-      }`,
-      clear: () => setParam("kind", ""),
-    });
-  }
-  if (favoritesOnly) {
+  if (filters.favorites) {
     activeChips.push({
       key: "favorites",
       label: "Избранное",
-      clear: () => setParam("favorites", ""),
+      clear: () => setFilters((prev) => ({ ...prev, favorites: false })),
     });
+  }
+  for (const group of narrowedGroups) {
+    const selection = filters[group.key] ?? [];
+    if (selection.length === 0) {
+      activeChips.push({
+        key: `${group.key}:none`,
+        label: `${group.label}: ничего не выбрано`,
+        clear: () => setFilters((prev) => ({ ...prev, [group.key]: null })),
+      });
+      continue;
+    }
+    for (const value of selection) {
+      const displayValue =
+        group.key === "kinds"
+          ? (symbolKindLabels[value as SymbolKind] ?? value)
+          : value;
+      activeChips.push({
+        key: `${group.key}:${value}`,
+        label: `${group.label}: ${displayValue}`,
+        clear: () => toggleOption(group.key, value, group.options, false),
+      });
+    }
   }
 
   function renderFilterPanel(searchId: string) {
@@ -212,129 +406,119 @@ export function SymbolBrowser({
         <div className="space-y-1.5">
           <label
             htmlFor={searchId}
-            className="block text-xs font-semibold uppercase tracking-wide text-zinc-500"
+            className="block px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500"
           >
             Поиск
           </label>
           <input
             id={searchId}
             type="search"
-            value={q}
-            onChange={(event) => setParam("q", event.target.value)}
+            value={filters.q}
+            onChange={(event) =>
+              setFilters((prev) => ({ ...prev, q: event.target.value }))
+            }
             placeholder="Название, синоним, LaTeX…"
             className="w-full rounded-md border border-zinc-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
           />
         </div>
 
-        <div className="space-y-0.5">
-          <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        <div className="space-y-1">
+          <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Раздел
           </p>
-          <button
-            type="button"
-            onClick={() => setParam("section", "")}
-            aria-pressed={!section}
-            className={filterItemClass(!section)}
-          >
-            <span>Все разделы</span>
-            <span className="text-xs tabular-nums text-zinc-500">
-              {symbols.length}
-            </span>
-          </button>
-          {sections.map((item) => {
-            const active = section === item.name;
-            return (
-              <button
-                key={item.name}
-                type="button"
-                onClick={() => setParam("section", active ? "" : item.name)}
-                aria-pressed={active}
-                className={filterItemClass(active)}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: item.color ?? "#a1a1aa" }}
-                  />
-                  <span className="truncate">{item.name}</span>
-                </span>
-                <span className="text-xs tabular-nums text-zinc-500">
-                  {sectionCounts.get(item.name) ?? 0}
-                </span>
-              </button>
-            );
-          })}
+          <FilterCheckboxRow
+            label="Все разделы"
+            checked={isGroupAll(filters.sections, sectionNames)}
+            count={symbols.length}
+            disabled={sectionNames.length === 0}
+            onChange={(checked) =>
+              setFilters((prev) => ({
+                ...prev,
+                sections: checked ? null : [],
+              }))
+            }
+          />
+          {sectionNames.length > 0 ? (
+            <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
+              {sections.map((item) => (
+                <FilterCheckboxRow
+                  key={item.name}
+                  label={item.name}
+                  color={item.color}
+                  checked={
+                    filters.sections === null ||
+                    filters.sections.includes(item.name)
+                  }
+                  count={sectionCounts.get(item.name) ?? 0}
+                  onChange={(checked) =>
+                    toggleOption("sections", item.name, sectionNames, checked)
+                  }
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="px-2 py-1 text-xs text-zinc-500">
+              Разделов пока нет.
+            </p>
+          )}
         </div>
 
-        <div className="space-y-0.5">
-          <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        <div className="space-y-1">
+          <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Тип
           </p>
-          <button
-            type="button"
-            onClick={() => setParam("kind", "")}
-            aria-pressed={!kind}
-            className={filterItemClass(!kind)}
-          >
-            <span>Все типы</span>
-            <span className="text-xs tabular-nums text-zinc-500">
-              {symbols.length}
-            </span>
-          </button>
-          {symbolKinds.map((item) => {
-            const active = kind === item;
-            return (
-              <button
+          <FilterCheckboxRow
+            label="Все типы"
+            checked={isGroupAll(filters.kinds, symbolKinds)}
+            count={symbols.length}
+            onChange={(checked) =>
+              setFilters((prev) => ({
+                ...prev,
+                kinds: checked ? null : [],
+              }))
+            }
+          />
+          <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
+            {symbolKinds.map((item) => (
+              <FilterCheckboxRow
                 key={item}
-                type="button"
-                onClick={() => setParam("kind", active ? "" : item)}
-                aria-pressed={active}
-                className={filterItemClass(active)}
-              >
-                <span>{symbolKindLabels[item]}</span>
-                <span className="text-xs tabular-nums text-zinc-500">
-                  {kindCounts.get(item) ?? 0}
-                </span>
-              </button>
-            );
-          })}
+                label={symbolKindLabels[item]}
+                checked={filters.kinds === null || filters.kinds.includes(item)}
+                count={kindCounts.get(item) ?? 0}
+                onChange={(checked) =>
+                  toggleOption("kinds", item, symbolKinds, checked)
+                }
+              />
+            ))}
+          </div>
         </div>
 
-        <div className="space-y-0.5">
-          <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        <div className="space-y-1">
+          <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Теги
           </p>
-          <button
-            type="button"
-            onClick={() => setParam("tag", "")}
-            aria-pressed={!tag}
-            className={filterItemClass(!tag)}
-          >
-            <span>Все теги</span>
-            <span className="text-xs tabular-nums text-zinc-500">
-              {tags.length}
-            </span>
-          </button>
+          <FilterCheckboxRow
+            label="Все теги"
+            checked={isGroupAll(filters.tags, tags)}
+            count={symbols.length}
+            disabled={tags.length === 0}
+            onChange={(checked) =>
+              setFilters((prev) => ({ ...prev, tags: checked ? null : [] }))
+            }
+          />
           {tags.length > 0 ? (
-            <div className="max-h-64 space-y-0.5 overflow-y-auto">
-              {tags.map((name) => {
-                const active = tag === name;
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setParam("tag", active ? "" : name)}
-                    aria-pressed={active}
-                    className={filterItemClass(active)}
-                  >
-                    <span className="truncate">{name}</span>
-                    <span className="text-xs tabular-nums text-zinc-500">
-                      {tagCounts.get(name) ?? 0}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
+              {tags.map((name) => (
+                <FilterCheckboxRow
+                  key={name}
+                  label={name}
+                  checked={filters.tags === null || filters.tags.includes(name)}
+                  count={tagCounts.get(name) ?? 0}
+                  onChange={(checked) =>
+                    toggleOption("tags", name, tags, checked)
+                  }
+                />
+              ))}
             </div>
           ) : (
             <p className="px-2 py-1 text-xs text-zinc-500">Тегов пока нет.</p>
@@ -388,33 +572,91 @@ export function SymbolBrowser({
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Найдено: {visible.length}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={sort}
-              onChange={(event) => setParam("sort", event.target.value)}
-              aria-label="Сортировка"
-              className={controlClass}
-            >
-              <option value="updated">Сначала изменённые</option>
-              <option value="name">По названию</option>
-            </select>
-            <div className="flex overflow-hidden rounded-md border border-zinc-300 dark:border-zinc-700">
-              {(["list", "cards"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setParam("view", mode)}
-                  aria-pressed={view === mode}
-                  className={`px-3 py-1.5 text-sm ${
-                    view === mode
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  }`}
+          <div className="flex items-center gap-2">
+            <div ref={sortRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={sortOpen}
+                aria-label={`Сортировка: ${sortLabels[filters.sort]}`}
+                title={`Сортировка: ${sortLabels[filters.sort]}`}
+                onClick={() => setSortOpen((open) => !open)}
+                className={`inline-flex size-9 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${
+                  sortOpen
+                    ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                    : ""
+                }`}
+              >
+                <SortIcon />
+              </button>
+              {sortOpen && (
+                <div
+                  role="menu"
+                  aria-label="Сортировка"
+                  className="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-zinc-200 bg-white p-1 text-zinc-900 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                 >
-                  {mode === "list" ? "Список" : "Карточки"}
-                </button>
-              ))}
+                  {sortOptions.map((option) => {
+                    const active = filters.sort === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setFilters((prev) => ({
+                            ...prev,
+                            sort: option.value,
+                          }));
+                          setSortOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                          active ? "font-medium" : ""
+                        }`}
+                      >
+                        <span className="flex size-4 shrink-0 items-center justify-center">
+                          {active && <CheckIcon />}
+                        </span>
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+
+            <fieldset
+              aria-label="Вид отображения"
+              className="m-0 flex min-w-0 items-center gap-0.5 rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700"
+            >
+              {(
+                [
+                  { mode: "list", label: "Список", icon: ListIcon },
+                  { mode: "cards", label: "Карточки", icon: GridIcon },
+                ] as const
+              ).map(({ mode, label, icon: Icon }) => {
+                const active = filters.view === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={active}
+                    onClick={() =>
+                      setFilters((prev) => ({ ...prev, view: mode }))
+                    }
+                    className={`inline-flex size-8 items-center justify-center rounded transition-colors ${
+                      active
+                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                        : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    }`}
+                  >
+                    <Icon />
+                  </button>
+                );
+              })}
+            </fieldset>
           </div>
         </div>
 
@@ -444,9 +686,13 @@ export function SymbolBrowser({
 
         {visible.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {hasFilters ? "Ничего не найдено." : "Пока нет символов."}
+            {hasEmptyGroup
+              ? "Выберите хотя бы один вариант в фильтрах или нажмите «Все»."
+              : hasFilters
+                ? "Ничего не найдено."
+                : "Пока нет символов."}
           </p>
-        ) : view === "cards" ? (
+        ) : filters.view === "cards" ? (
           <ul className="grid gap-3 sm:grid-cols-2">
             {visible.map((symbol) => (
               <li
@@ -519,6 +765,53 @@ export function SymbolBrowser({
         )}
       </div>
     </div>
+  );
+}
+
+function FilterCheckboxRow({
+  label,
+  checked,
+  count,
+  color,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  count: number;
+  color?: string | null;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label
+      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${
+        disabled
+          ? "cursor-default opacity-60"
+          : "cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900"
+      }`}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className="size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
+        />
+        {color !== undefined && (
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: color ?? "#a1a1aa" }}
+          />
+        )}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+        {count}
+      </span>
+    </label>
   );
 }
 
