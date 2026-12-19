@@ -11,10 +11,18 @@ export type WorkspaceNavSection = {
   count: number;
 };
 
+export type WorkspaceNavWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  is_official: boolean;
+};
+
 export type WorkspaceNavProps = {
   slug: string;
   canEdit: boolean;
   sections: WorkspaceNavSection[];
+  workspaces: WorkspaceNavWorkspace[];
   counts: {
     symbols: number;
     favorites: number;
@@ -45,20 +53,75 @@ function GroupTitle({ children }: { children: ReactNode }) {
   );
 }
 
-function NavContent({ slug, canEdit, sections, counts }: WorkspaceNavProps) {
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).slice(0, 2);
+  return parts.map((part) => part[0]?.toUpperCase()).join("") || "?";
+}
+
+function NavContent({
+  slug,
+  canEdit,
+  sections,
+  workspaces,
+  counts,
+}: WorkspaceNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const base = `/w/${slug}`;
   const onList = pathname === base;
-  const activeSection = onList ? searchParams.get("section") : null;
+  const sectionParams = onList ? searchParams.getAll("section") : [];
+  const activeSection =
+    sectionParams.length === 1 && sectionParams[0] ? sectionParams[0] : null;
   const favoritesActive = onList && searchParams.get("favorites") === "1";
-  const allActive = onList && !activeSection && !favoritesActive;
+  const allActive = onList && sectionParams.length === 0 && !favoritesActive;
   const collectionsActive = pathname.startsWith(`${base}/collections`);
   const sectionsActive = pathname === `${base}/sections`;
   const tagsActive = pathname === `${base}/tags`;
 
   return (
     <nav aria-label="Навигация по пространству" className="space-y-5">
+      <div className="space-y-0.5">
+        <GroupTitle>Пространства</GroupTitle>
+        {workspaces.length > 0 ? (
+          <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
+            {workspaces.map((workspace) => {
+              const active = workspace.slug === slug;
+              return (
+                <Link
+                  key={workspace.id}
+                  href={`/w/${workspace.slug}`}
+                  aria-current={active ? "page" : undefined}
+                  className={itemClass(active)}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold ${
+                        workspace.is_official
+                          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                      }`}
+                    >
+                      {initials(workspace.name)}
+                    </span>
+                    <span className="truncate">{workspace.name}</span>
+                  </span>
+                  {workspace.is_official && (
+                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-zinc-500">
+                      оф.
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="px-2.5 py-1 text-xs text-zinc-500">
+            Командных пространств пока нет.
+          </p>
+        )}
+      </div>
+
       <div className="space-y-0.5">
         <GroupTitle>Пространство</GroupTitle>
         <Link

@@ -1,7 +1,11 @@
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { TaxonomyManager } from "@/components/taxonomy-manager";
+import { CreateDisclosure } from "@/components/create-disclosure";
+import {
+  TaxonomyCreateForm,
+  TaxonomyManager,
+} from "@/components/taxonomy-manager";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function SectionsPage({
@@ -39,13 +43,13 @@ async function SectionsContent({
 
   return (
     <main className="flex w-full max-w-3xl flex-col gap-6">
-      <div>
-        <h2 className="text-xl font-semibold">Управление разделами</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Создавайте разделы, меняйте название и цвет. Символы остаются
-          привязанными к разделам.
-        </p>
-      </div>
+      <CreateDisclosure
+        title="Управление разделами"
+        description="Создавайте разделы, меняйте название и цвет. Символы остаются привязанными к разделам."
+        actionLabel="Новый раздел"
+      >
+        <TaxonomyCreateForm kind="section" workspaceId={workspace.id} />
+      </CreateDisclosure>
       <TaxonomyManager
         kind="section"
         workspaceId={workspace.id}

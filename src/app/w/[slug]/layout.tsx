@@ -48,6 +48,7 @@ async function WorkspaceShell({
     { data: symbols },
     { data: collections },
     { data: favorites },
+    { data: workspaces },
   ] = await Promise.all([
     supabase
       .from("sections")
@@ -66,6 +67,12 @@ async function WorkspaceShell({
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null),
     supabase.from("symbol_favorites").select("symbol_id").eq("user_id", userId),
+    supabase
+      .from("workspaces")
+      .select("id, name, slug, is_official")
+      .eq("is_personal", false)
+      .is("deleted_at", null)
+      .order("name", { ascending: true }),
   ]);
 
   const symbolRows = symbols ?? [];
@@ -78,15 +85,22 @@ async function WorkspaceShell({
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-5 dark:border-zinc-800">
+      <header className="mb-6 border-b border-zinc-200 pb-5 dark:border-zinc-800">
         <div className="min-w-0">
           <Link
-            href="/workspaces"
-            className="text-sm text-zinc-600 hover:underline dark:text-zinc-400"
+            href="/"
+            aria-label="Constanta — личное пространство"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-zinc-600 dark:text-zinc-100 dark:hover:text-zinc-300"
           >
-            ← Все пространства
+            <span
+              aria-hidden="true"
+              className="flex size-5 items-center justify-center rounded bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900"
+            >
+              ∑
+            </span>
+            Constanta
           </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold">{workspace.name}</h1>
             <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
               {roleLabels[role]}
@@ -96,15 +110,6 @@ async function WorkspaceShell({
             /{workspace.slug}
           </p>
         </div>
-        {canEdit && (
-          <Link
-            href={`/w/${workspace.slug}/new-symbol`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
-            <span aria-hidden="true">+</span>
-            Новый символ
-          </Link>
-        )}
       </header>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -112,6 +117,7 @@ async function WorkspaceShell({
           slug={workspace.slug}
           canEdit={canEdit}
           sections={navSections}
+          workspaces={workspaces ?? []}
           counts={{
             symbols: symbolRows.length,
             favorites: symbolRows.filter((symbol) => favoriteIds.has(symbol.id))

@@ -16,7 +16,7 @@ const inputClass =
 
 type Item = { id: string; name: string; color: string | null };
 
-function CreateForm({
+export function TaxonomyCreateForm({
   kind,
   workspaceId,
 }: {
@@ -147,23 +147,18 @@ export function TaxonomyManager({
   workspaceId: string;
   items: Item[];
 }) {
-  return (
-    <div className="space-y-4">
-      <CreateForm kind={kind} workspaceId={workspaceId} />
-      {items.length > 0 ? (
-        <ul className="space-y-2">
-          {items.map((item) => (
-            <ItemRow
-              key={item.id}
-              kind={kind}
-              workspaceId={workspaceId}
-              item={item}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Пока пусто.</p>
-      )}
-    </div>
+  return items.length > 0 ? (
+    <ul className="space-y-2">
+      {items.map((item) => (
+        <ItemRow
+          key={item.id}
+          kind={kind}
+          workspaceId={workspaceId}
+          item={item}
+        />
+      ))}
+    </ul>
+  ) : (
+    <p className="text-sm text-zinc-600 dark:text-zinc-400">Пока пусто.</p>
   );
 }

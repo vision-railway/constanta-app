@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CollectionForm } from "@/components/collection-form";
+import { CreateDisclosure } from "@/components/create-disclosure";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function CollectionsPage({
@@ -38,15 +39,13 @@ async function CollectionsContent({
 
   return (
     <main className="flex w-full max-w-3xl flex-col gap-6">
-      <div>
-        <Link
-          href={`/w/${workspace.slug}`}
-          className="text-sm text-zinc-600 hover:underline dark:text-zinc-400"
-        >
-          ← {workspace.name}
-        </Link>
-        <h2 className="mt-1 text-xl font-semibold">Коллекции</h2>
-      </div>
+      {canEdit ? (
+        <CreateDisclosure title="Коллекции" actionLabel="Новая коллекция">
+          <CollectionForm workspaceId={workspace.id} />
+        </CreateDisclosure>
+      ) : (
+        <h2 className="text-xl font-semibold">Коллекции</h2>
+      )}
 
       <ul className="space-y-3">
         {collections && collections.length > 0 ? (
@@ -78,13 +77,6 @@ async function CollectionsContent({
           </li>
         )}
       </ul>
-
-      {canEdit && (
-        <section className="space-y-3 border-t border-zinc-200 pt-6 dark:border-zinc-800">
-          <h2 className="text-lg font-medium">Новая коллекция</h2>
-          <CollectionForm workspaceId={workspace.id} />
-        </section>
-      )}
     </main>
   );
 }

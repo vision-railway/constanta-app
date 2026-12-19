@@ -1,7 +1,11 @@
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { TaxonomyManager } from "@/components/taxonomy-manager";
+import { CreateDisclosure } from "@/components/create-disclosure";
+import {
+  TaxonomyCreateForm,
+  TaxonomyManager,
+} from "@/components/taxonomy-manager";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function TagsPage({ params }: PageProps<"/w/[slug]/tags">) {
@@ -32,13 +36,13 @@ async function TagsContent({ params }: { params: Promise<{ slug: string }> }) {
 
   return (
     <main className="flex w-full max-w-3xl flex-col gap-6">
-      <div>
-        <h2 className="text-xl font-semibold">Управление тегами</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Новые теги удобнее добавлять прямо в форме символа. Здесь можно
-          переименовать или удалить существующие.
-        </p>
-      </div>
+      <CreateDisclosure
+        title="Управление тегами"
+        description="Новые теги удобнее добавлять прямо в форме символа. Здесь можно переименовать или удалить существующие."
+        actionLabel="Новый тег"
+      >
+        <TaxonomyCreateForm kind="tag" workspaceId={workspace.id} />
+      </CreateDisclosure>
       <TaxonomyManager
         kind="tag"
         workspaceId={workspace.id}
