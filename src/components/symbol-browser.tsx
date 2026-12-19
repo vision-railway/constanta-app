@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { CheckIcon, GridIcon, ListIcon, SortIcon } from "@/components/icons";
+import { CopyButton } from "@/components/copy-button";
+import {
+  CheckIcon,
+  GridIcon,
+  ListIcon,
+  PencilIcon,
+  SortIcon,
+} from "@/components/icons";
 import { Latex } from "@/components/math";
 import { symbolKindLabels, symbolKinds } from "@/lib/validation/symbols";
 
@@ -697,11 +704,11 @@ export function SymbolBrowser({
             {visible.map((symbol) => (
               <li
                 key={symbol.id}
-                className="relative rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                className="relative flex flex-col rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
               >
                 <Link
                   href={`/w/${workspaceSlug}/symbols/${symbol.id}`}
-                  className="flex h-full flex-col gap-3 p-4 pr-16"
+                  className="flex flex-1 flex-col gap-3 p-4 pr-14"
                 >
                   <div className="flex min-h-14 items-center justify-center overflow-x-auto">
                     <Latex latex={symbol.latex} className="text-xl" />
@@ -722,7 +729,14 @@ export function SymbolBrowser({
                     <Meta symbol={symbol} />
                   </div>
                 </Link>
-                {canEdit && <EditLink slug={workspaceSlug} id={symbol.id} />}
+                <LatexCode symbol={symbol} className="mx-4 mb-4" />
+                {canEdit && (
+                  <EditLink
+                    slug={workspaceSlug}
+                    id={symbol.id}
+                    name={symbol.name}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -735,7 +749,7 @@ export function SymbolBrowser({
               >
                 <Link
                   href={`/w/${workspaceSlug}/symbols/${symbol.id}`}
-                  className="block p-4 pr-24"
+                  className="block p-4 pr-14"
                 >
                   <div className="flex items-start gap-4">
                     <div className="flex w-24 shrink-0 items-center justify-center self-stretch overflow-x-auto py-1">
@@ -758,7 +772,14 @@ export function SymbolBrowser({
                     </div>
                   </div>
                 </Link>
-                {canEdit && <EditLink slug={workspaceSlug} id={symbol.id} />}
+                <LatexCode symbol={symbol} className="mx-4 mb-4 sm:ml-32" />
+                {canEdit && (
+                  <EditLink
+                    slug={workspaceSlug}
+                    id={symbol.id}
+                    name={symbol.name}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -815,13 +836,46 @@ function FilterCheckboxRow({
   );
 }
 
-function EditLink({ slug, id }: { slug: string; id: string }) {
+function LatexCode({
+  symbol,
+  className = "",
+}: {
+  symbol: BrowserSymbol;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex min-w-0 items-center gap-2 rounded-md bg-zinc-100 px-2.5 py-1.5 dark:bg-zinc-900 ${className}`}
+    >
+      <code className="min-w-0 flex-1 break-all font-mono text-xs text-zinc-600 dark:text-zinc-400">
+        {symbol.latex}
+      </code>
+      <CopyButton
+        text={symbol.latex}
+        label={`Копировать LaTeX: ${symbol.name}`}
+        className="border-transparent bg-white/70 dark:bg-zinc-800"
+      />
+    </div>
+  );
+}
+
+function EditLink({
+  slug,
+  id,
+  name,
+}: {
+  slug: string;
+  id: string;
+  name: string;
+}) {
   return (
     <Link
       href={`/w/${slug}/symbols/${id}/edit`}
-      className="absolute right-4 top-4 text-sm underline"
+      aria-label={`Редактировать: ${name}`}
+      title="Редактировать"
+      className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
-      Изменить
+      <PencilIcon />
     </Link>
   );
 }

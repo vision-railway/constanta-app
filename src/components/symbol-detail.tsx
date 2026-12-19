@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { toggleFavorite } from "@/app/actions/favorites";
 import { CopyButton } from "@/components/copy-button";
+import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { Latex } from "@/components/math";
 import type { SymbolDetailData } from "@/lib/symbols";
@@ -25,46 +26,64 @@ export function SymbolDetail({
 
   return (
     <article className="space-y-6">
-      <header className="space-y-2 pr-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-col items-center gap-4 pr-8 text-center">
+        <div className="flex w-full min-w-0 items-center justify-center overflow-x-auto py-2">
           <Latex
             latex={symbol.latex}
             display
-            className="min-w-0 text-xl [&_.katex-display]:m-0 [&_.katex-display]:text-left"
+            className="text-2xl [&_.katex-display]:m-0"
           />
-          <CopyButton text={symbol.latex} />
         </div>
-        <h1 className="text-2xl font-semibold">{symbol.name}</h1>
-        {details.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-            {symbol.sections && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                {symbol.sections.color && (
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: symbol.sections.color }}
-                  />
-                )}
-                {symbol.sections.name}
-              </span>
-            )}
-            {symbol.kind && <span>{symbolKindLabels[symbol.kind]}</span>}
-          </div>
-        )}
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold">{symbol.name}</h1>
+          {details.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+              {symbol.sections && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  {symbol.sections.color && (
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: symbol.sections.color }}
+                    />
+                  )}
+                  {symbol.sections.name}
+                </span>
+              )}
+              {symbol.kind && <span>{symbolKindLabels[symbol.kind]}</span>}
+            </div>
+          )}
+        </div>
+        <div className="flex w-full items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-left dark:border-zinc-800 dark:bg-zinc-950">
+          <code className="min-w-0 flex-1 break-all font-mono text-xs text-zinc-700 dark:text-zinc-300">
+            {symbol.latex}
+          </code>
+          <CopyButton text={symbol.latex} label="Копировать LaTeX" />
+        </div>
       </header>
 
       {(symbol.value || symbol.unit) && (
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {symbol.value && (
-            <div>
-              <dt className="text-zinc-500">Значение</dt>
-              <dd className="font-mono">{symbol.value}</dd>
+            <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+              <dt className="text-xs text-zinc-500">Значение</dt>
+              <dd className="mt-1 flex items-start justify-between gap-3">
+                <span className="min-w-0 break-words font-mono">
+                  {symbol.value}
+                </span>
+                <CopyButton text={symbol.value} label="Копировать значение" />
+              </dd>
             </div>
           )}
           {symbol.unit && (
-            <div>
-              <dt className="text-zinc-500">Единица измерения</dt>
-              <dd>{symbol.unit}</dd>
+            <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+              <dt className="text-xs text-zinc-500">Единица измерения</dt>
+              <dd className="mt-1 flex items-start justify-between gap-3">
+                <span className="min-w-0 break-words">{symbol.unit}</span>
+                <CopyButton
+                  text={symbol.unit}
+                  label="Копировать единицу измерения"
+                />
+              </dd>
             </div>
           )}
         </dl>
@@ -78,6 +97,10 @@ export function SymbolDetail({
 
       {symbol.notes_md && (
         <section className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium text-zinc-500">Заметки</h2>
+            <CopyButton text={symbol.notes_md} label="Копировать заметки" />
+          </div>
           <Markdown>{symbol.notes_md}</Markdown>
         </section>
       )}
@@ -95,7 +118,7 @@ export function SymbolDetail({
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <footer className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <form action={toggleFavorite}>
           <input type="hidden" name="symbol_id" value={symbol.id} />
           <input type="hidden" name="workspace_slug" value={workspaceSlug} />
@@ -109,9 +132,11 @@ export function SymbolDetail({
         {canEdit && (
           <Link
             href={`/w/${workspaceSlug}/symbols/${symbol.id}/edit`}
-            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            aria-label={`Редактировать: ${symbol.name}`}
+            title="Редактировать"
+            className="inline-flex size-9 items-center justify-center rounded-md bg-zinc-900 text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
-            Изменить
+            <PencilIcon />
           </Link>
         )}
       </footer>

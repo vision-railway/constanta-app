@@ -1,18 +1,30 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 
-export function Modal({ children }: { children: ReactNode }) {
+export function Modal({
+  children,
+  path,
+}: {
+  children: ReactNode;
+  path?: string;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
+  const visible = !path || pathname === path;
 
   useEffect(() => {
+    if (!visible) return;
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") router.back();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router]);
+  }, [router, visible]);
+
+  if (!visible) return null;
 
   return (
     <div

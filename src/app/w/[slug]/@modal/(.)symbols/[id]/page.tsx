@@ -31,7 +31,7 @@ async function SymbolModalContent({
   }
 
   return (
-    <Modal>
+    <Modal path={`/w/${workspace.slug}/symbols/${symbol.id}`}>
       <SymbolDetail
         symbol={symbol}
         workspaceSlug={workspace.slug}
