@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
@@ -78,19 +79,21 @@ async function Dashboard() {
 
       <ul className="space-y-3">
         {rows.map((workspace) => (
-          <li
-            key={workspace.id}
-            className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
-          >
-            <div>
-              <p className="font-medium">{workspace.name}</p>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                /{workspace.slug}
-              </p>
-            </div>
-            <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-              {roleLabels[workspace.role]}
-            </span>
+          <li key={workspace.id}>
+            <Link
+              href={`/w/${workspace.slug}`}
+              className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+            >
+              <div>
+                <p className="font-medium">{workspace.name}</p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  /{workspace.slug}
+                </p>
+              </div>
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                {roleLabels[workspace.role]}
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
