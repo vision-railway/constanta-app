@@ -136,6 +136,16 @@ select ok(
   ),
   'registration skips reserved workspace slugs'
 );
+select ok(
+  not exists (
+    select 1
+    from public.workspace_members m
+    join public.workspaces w on w.id = m.workspace_id
+    where m.user_id = '77777777-7777-7777-7777-777777777777'
+      and not w.is_personal
+  ),
+  'new user is not added to any organization workspace'
+);
 
 -- Editor permissions.
 reset role;

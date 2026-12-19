@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions/auth";
 import {
+  BookOpenIcon,
   BuildingIcon,
   FolderIcon,
   LayersIcon,
@@ -172,6 +173,7 @@ export function AccountMenu({
   const onList = base !== null && pathname === base;
   const sectionParams = onList ? searchParams.getAll("section") : [];
   const favoritesActive = pathname === "/favorites";
+  const publicCollectionsActive = pathname === "/collections";
   const allActive = onList && sectionParams.length === 0;
   const collectionsActive =
     base !== null && pathname.startsWith(`${base}/collections`);
@@ -217,7 +219,16 @@ export function AccountMenu({
               href="/workspaces"
               icon={<BuildingIcon />}
               label="Пространства"
-              active={!workspace && !favoritesActive}
+              active={
+                !workspace && !favoritesActive && !publicCollectionsActive
+              }
+              onNavigate={close}
+            />
+            <MenuLink
+              href="/collections"
+              icon={<BookOpenIcon />}
+              label="Публичные коллекции"
+              active={publicCollectionsActive}
               onNavigate={close}
             />
             <MenuLink

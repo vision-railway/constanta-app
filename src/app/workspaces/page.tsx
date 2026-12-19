@@ -51,7 +51,10 @@ async function WorkspacesContent() {
     supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
     supabase
       .from("workspaces")
-      .select("id, name, slug, is_official, workspace_members(role, user_id)")
+      .select(
+        "id, name, slug, is_official, workspace_members!inner(role, user_id)",
+      )
+      .eq("workspace_members.user_id", userId)
       .eq("is_personal", false)
       .is("deleted_at", null)
       .order("is_official", { ascending: false })
@@ -113,7 +116,7 @@ async function WorkspacesContent() {
             </Link>
             <h1 className="mt-2 text-2xl font-semibold">Пространства</h1>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Официальное пространство и ваши команды
+              Ваши команды и приглашения
             </p>
           </div>
           <AccountMenu
