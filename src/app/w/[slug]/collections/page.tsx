@@ -10,7 +10,7 @@ export default function CollectionsPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="flex w-full flex-1 items-center justify-center">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -37,7 +37,7 @@ async function CollectionsContent({
     .order("updated_at", { ascending: false });
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
+    <main className="flex w-full max-w-3xl flex-col gap-6">
       <div>
         <Link
           href={`/w/${workspace.slug}`}
@@ -45,7 +45,7 @@ async function CollectionsContent({
         >
           ← {workspace.name}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Коллекции</h1>
+        <h2 className="mt-1 text-xl font-semibold">Коллекции</h2>
       </div>
 
       <ul className="space-y-3">

@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { uniqueSlug } from "@/lib/unique-slug";
 import {
   parseAliases,
   symbolSchema,
@@ -23,15 +24,15 @@ export type SymbolFormState =
         notes_md?: string[];
         section_id?: string[];
         aliases?: string[];
-        tag_ids?: string[];
+        tag_names?: string[];
       };
       message?: string;
     }
   | undefined;
 
 function parseSymbolForm(formData: FormData) {
-  const tagIds = formData
-    .getAll("tag_ids")
+  const tagNames = formData
+    .getAll("tag_names")
     .filter((value): value is string => typeof value === "string");
 
   return symbolSchema.safeParse({
@@ -43,26 +44,70 @@ function parseSymbolForm(formData: FormData) {
     notes_md: getString(formData, "notes_md"),
     section_id: getString(formData, "section_id"),
     aliases: getString(formData, "aliases"),
-    tag_ids: tagIds,
+    tag_names: tagNames,
   });
 }
 
-async function getWorkspaceTagIds(
+async function resolveTagIds(
   supabase: SupabaseClient<Database>,
   workspaceId: string,
-  tagIds: string[],
-) {
-  if (tagIds.length === 0) {
-    return [];
+  names: string[],
+): Promise<{ ids: string[] } | { error: string }> {
+  const unique = new Map<string, string>();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (!unique.has(key)) unique.set(key, name);
+  }
+  if (unique.size === 0) {
+    return { ids: [] };
   }
 
-  const { data } = await supabase
+  const { data: existing, error } = await supabase
     .from("tags")
-    .select("id")
-    .eq("workspace_id", workspaceId)
-    .in("id", tagIds);
+    .select("id, name")
+    .eq("workspace_id", workspaceId);
 
-  return (data ?? []).map((tag) => tag.id);
+  if (error) {
+    return { error: "Не удалось сохранить теги." };
+  }
+
+  const byName = new Map(
+    (existing ?? []).map((tag) => [tag.name.toLowerCase(), tag.id]),
+  );
+
+  for (const [key, name] of unique) {
+    if (byName.has(key)) continue;
+
+    const slug = await uniqueSlug(supabase, "tags", workspaceId, name);
+    const { data: created } = await supabase
+      .from("tags")
+      .insert({ workspace_id: workspaceId, name, slug })
+      .select("id")
+      .single();
+
+    if (created) {
+      byName.set(key, created.id);
+      continue;
+    }
+
+    const { data: refreshed } = await supabase
+      .from("tags")
+      .select("id, name")
+      .eq("workspace_id", workspaceId);
+    const found = (refreshed ?? []).find(
+      (tag) => tag.name.toLowerCase() === key,
+    );
+    if (!found) {
+      return { error: "Не удалось сохранить теги." };
+    }
+    byName.set(key, found.id);
+  }
+
+  return {
+    ids: [...unique.keys()]
+      .map((key) => byName.get(key))
+      .filter((id): id is string => Boolean(id)),
+  };
 }
 
 async function saveTagIds(
@@ -112,11 +157,6 @@ export async function createSymbol(
 
   const { supabase, workspace } = context;
   const input = parsed.data;
-  const tagIds = await getWorkspaceTagIds(
-    supabase,
-    workspace.id,
-    input.tag_ids,
-  );
 
   const { data: created, error } = await supabase
     .from("symbols")
@@ -138,13 +178,12 @@ export async function createSymbol(
     return { message: "Не удалось сохранить символ." };
   }
 
-  const tagsError = await saveTagIds(
-    supabase,
-    workspace.id,
-    created.id,
-    tagIds,
-  );
-  revalidatePath(`/w/${workspace.slug}`);
+  const resolved = await resolveTagIds(supabase, workspace.id, input.tag_names);
+  const tagsError =
+    "error" in resolved
+      ? resolved.error
+      : await saveTagIds(supabase, workspace.id, created.id, resolved.ids);
+  revalidatePath(`/w/${workspace.slug}`, "layout");
 
   if (tagsError) {
     return { message: "Символ создан, но не удалось сохранить теги." };
@@ -174,11 +213,6 @@ export async function updateSymbol(
 
   const { supabase, workspace } = context;
   const input = parsed.data;
-  const tagIds = await getWorkspaceTagIds(
-    supabase,
-    workspace.id,
-    input.tag_ids,
-  );
 
   const { data: updated, error } = await supabase
     .from("symbols")
@@ -202,8 +236,12 @@ export async function updateSymbol(
     return { message: "Не удалось сохранить символ." };
   }
 
-  const tagsError = await saveTagIds(supabase, workspace.id, symbolId, tagIds);
-  revalidatePath(`/w/${workspace.slug}`);
+  const resolved = await resolveTagIds(supabase, workspace.id, input.tag_names);
+  const tagsError =
+    "error" in resolved
+      ? resolved.error
+      : await saveTagIds(supabase, workspace.id, symbolId, resolved.ids);
+  revalidatePath(`/w/${workspace.slug}`, "layout");
 
   if (tagsError) {
     return { message: "Символ сохранён, но не удалось сохранить теги." };
@@ -240,6 +278,6 @@ export async function deleteSymbol(
     return { message: "Не удалось удалить символ." };
   }
 
-  revalidatePath(`/w/${workspace.slug}`);
+  revalidatePath(`/w/${workspace.slug}`, "layout");
   redirect(`/w/${workspace.slug}`);
 }

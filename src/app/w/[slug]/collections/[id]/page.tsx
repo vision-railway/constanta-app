@@ -18,7 +18,7 @@ export default function CollectionPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="flex w-full flex-1 items-center justify-center">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -102,7 +102,7 @@ async function CollectionContent({
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
+    <main className="flex w-full max-w-3xl flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <Link
@@ -111,7 +111,7 @@ async function CollectionContent({
           >
             ← Коллекции
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold">{collection.name}</h1>
+          <h2 className="mt-1 text-xl font-semibold">{collection.name}</h2>
           {collection.visibility === "public" && (
             <Link
               href={`/c/${workspace.slug}/${collection.slug}`}

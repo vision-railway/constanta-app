@@ -1,5 +1,4 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SymbolForm } from "@/components/symbol-form";
@@ -11,7 +10,7 @@ export default function NewSymbolPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="flex w-full flex-1 items-center justify-center">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -49,22 +48,14 @@ async function NewSymbolContent({
   ]);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
-      <div>
-        <Link
-          href={`/w/${workspace.slug}`}
-          className="text-sm text-zinc-600 hover:underline dark:text-zinc-400"
-        >
-          ← {workspace.name}
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Новый символ</h1>
-      </div>
+    <main className="flex w-full max-w-3xl flex-col gap-6">
+      <h2 className="text-xl font-semibold">Новый символ</h2>
 
       <SymbolForm
         workspaceId={workspace.id}
         workspaceSlug={workspace.slug}
         sections={sections ?? []}
-        tags={tags ?? []}
+        availableTags={tags ?? []}
       />
     </main>
   );

@@ -40,6 +40,6 @@ export async function toggleFavorite(formData: FormData) {
     await supabase.from("symbol_favorites").insert({ symbol_id: symbolId });
   }
 
-  revalidatePath(`/w/${slug}`);
+  revalidatePath(`/w/${slug}`, "layout");
   revalidatePath(`/w/${slug}/symbols/${symbolId}`);
 }

@@ -66,7 +66,15 @@ export const symbolSchema = z.object({
   aliases: z.string().refine((value) => parseAliases(value).length <= 20, {
     error: "Не более 20 синонимов.",
   }),
-  tag_ids: z
-    .array(z.string().regex(uuidPattern, { error: "Некорректный тег." }))
+  tag_names: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, { error: "Название тега не может быть пустым." })
+        .max(100, {
+          error: "Название тега должно быть не длиннее 100 символов.",
+        }),
+    )
     .max(20, { error: "Не более 20 тегов." }),
 });

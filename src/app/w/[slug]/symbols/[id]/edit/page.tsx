@@ -1,5 +1,4 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SymbolForm } from "@/components/symbol-form";
@@ -11,7 +10,7 @@ export default function EditSymbolPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="flex w-full flex-1 items-center justify-center">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -39,7 +38,7 @@ async function EditSymbolContent({
       supabase
         .from("symbols")
         .select(
-          "id, name, latex, kind, value, unit, notes_md, section_id, aliases, symbol_tags(tag_id)",
+          "id, name, latex, kind, value, unit, notes_md, section_id, aliases, symbol_tags(tags(name))",
         )
         .eq("id", id)
         .eq("workspace_id", workspace.id)
@@ -63,15 +62,9 @@ async function EditSymbolContent({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
+    <main className="flex w-full max-w-3xl flex-col gap-6">
       <div>
-        <Link
-          href={`/w/${workspace.slug}`}
-          className="text-sm text-zinc-600 hover:underline dark:text-zinc-400"
-        >
-          ← {workspace.name}
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Редактирование символа</h1>
+        <h2 className="text-xl font-semibold">Редактирование символа</h2>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {symbol.name}
         </p>
@@ -81,7 +74,7 @@ async function EditSymbolContent({
         workspaceId={workspace.id}
         workspaceSlug={workspace.slug}
         sections={sections ?? []}
-        tags={tags ?? []}
+        availableTags={tags ?? []}
         symbol={{
           id: symbol.id,
           name: symbol.name,
@@ -92,7 +85,9 @@ async function EditSymbolContent({
           notes_md: symbol.notes_md,
           section_id: symbol.section_id ?? "",
           aliases: symbol.aliases.join(", "),
-          tagIds: symbol.symbol_tags.map((tag) => tag.tag_id),
+          tagNames: symbol.symbol_tags
+            .map((item) => item.tags?.name)
+            .filter((name): name is string => Boolean(name)),
         }}
       />
     </main>

@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/symbols";
 import { Markdown } from "@/components/markdown";
 import { Latex } from "@/components/math";
+import { TagPicker } from "@/components/tag-picker";
 import { renderLatex } from "@/lib/katex";
 import { symbolKindLabels, symbolSchema } from "@/lib/validation/symbols";
 
@@ -37,7 +38,7 @@ export type SymbolFormSymbol = {
   notes_md: string;
   section_id: string;
   aliases: string;
-  tagIds: string[];
+  tagNames: string[];
 };
 
 const inputClass =
@@ -47,13 +48,13 @@ export function SymbolForm({
   workspaceId,
   workspaceSlug,
   sections,
-  tags,
+  availableTags,
   symbol,
 }: {
   workspaceId: string;
   workspaceSlug: string;
   sections: { id: string; name: string }[];
-  tags: { id: string; name: string }[];
+  availableTags: { id: string; name: string }[];
   symbol?: SymbolFormSymbol;
 }) {
   const action = symbol ? updateSymbol : createSymbol;
@@ -75,7 +76,9 @@ export function SymbolForm({
     section_id: symbol?.section_id ?? "",
     aliases: symbol?.aliases ?? "",
   });
-  const [tagIds, setTagIds] = useState<string[]>(symbol?.tagIds ?? []);
+  const [selectedTags, setSelectedTags] = useState<string[]>(
+    symbol?.tagNames ?? [],
+  );
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [editedFields, setEditedFields] = useState<Set<FieldName>>(new Set());
 
@@ -93,13 +96,6 @@ export function SymbolForm({
     clearFieldError(field);
   }
 
-  function toggleTag(tagId: string, checked: boolean) {
-    setTagIds((prev) =>
-      checked ? [...prev, tagId] : prev.filter((id) => id !== tagId),
-    );
-    clearFieldError("tag_ids");
-  }
-
   function getFieldError(field: FieldName) {
     if (pending || editedFields.has(field)) return undefined;
     return clientErrors[field]?.[0] ?? state?.errors?.[field]?.[0];
@@ -108,7 +104,10 @@ export function SymbolForm({
   const latexPreview = values.latex.trim() ? renderLatex(values.latex) : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    const parsed = symbolSchema.safeParse({ ...values, tag_ids: tagIds });
+    const parsed = symbolSchema.safeParse({
+      ...values,
+      tag_names: selectedTags,
+    });
     setEditedFields(new Set());
 
     if (!parsed.success) {
@@ -306,32 +305,24 @@ export function SymbolForm({
           )}
         </div>
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Теги</p>
-          {tags.length > 0 ? (
-            <div className="flex flex-wrap gap-3">
-              {tags.map((tag) => (
-                <label key={tag.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="tag_ids"
-                    value={tag.id}
-                    checked={tagIds.includes(tag.id)}
-                    onChange={(event) =>
-                      toggleTag(tag.id, event.target.checked)
-                    }
-                  />
-                  {tag.name}
-                </label>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-zinc-500">
-              В пространстве пока нет тегов.
-            </p>
-          )}
-          {getFieldError("tag_ids") && (
-            <p className="text-sm text-red-600">{getFieldError("tag_ids")}</p>
+        <div className="space-y-1">
+          <label htmlFor="tag_names" className="block text-sm font-medium">
+            Теги
+          </label>
+          <TagPicker
+            id="tag_names"
+            value={selectedTags}
+            available={availableTags.map((tag) => tag.name)}
+            onChange={(names) => {
+              setSelectedTags(names);
+              clearFieldError("tag_names");
+            }}
+          />
+          <p className="text-xs text-zinc-500">
+            Выберите существующий тег или введите новый и нажмите Enter.
+          </p>
+          {getFieldError("tag_names") && (
+            <p className="text-sm text-red-600">{getFieldError("tag_names")}</p>
           )}
         </div>
 

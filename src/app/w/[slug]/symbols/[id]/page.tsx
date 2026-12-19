@@ -1,5 +1,4 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SymbolDetail } from "@/components/symbol-detail";
@@ -12,7 +11,7 @@ export default function SymbolPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="flex w-full flex-1 items-center justify-center">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -37,13 +36,7 @@ async function SymbolContent({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
-      <Link
-        href={`/w/${workspace.slug}`}
-        className="text-sm text-zinc-600 hover:underline dark:text-zinc-400"
-      >
-        ← {workspace.name}
-      </Link>
+    <main className="flex w-full max-w-3xl flex-col gap-6">
       <SymbolDetail
         symbol={symbol}
         workspaceSlug={workspace.slug}

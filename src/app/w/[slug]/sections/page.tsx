@@ -1,5 +1,4 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TaxonomyManager } from "@/components/taxonomy-manager";
@@ -11,7 +10,7 @@ export default function SectionsPage({
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center p-6">
+        <main className="flex w-full flex-1 items-center justify-center">
           <p className="text-sm text-zinc-500">Загрузка…</p>
         </main>
       }
@@ -39,15 +38,13 @@ async function SectionsContent({
     .order("name", { ascending: true });
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
+    <main className="flex w-full max-w-3xl flex-col gap-6">
       <div>
-        <Link
-          href={`/w/${workspace.slug}`}
-          className="text-sm text-zinc-600 hover:underline dark:text-zinc-400"
-        >
-          ← {workspace.name}
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Разделы</h1>
+        <h2 className="text-xl font-semibold">Управление разделами</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Создавайте разделы, меняйте название и цвет. Символы остаются
+          привязанными к разделам.
+        </p>
       </div>
       <TaxonomyManager
         kind="section"
