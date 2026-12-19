@@ -14,18 +14,10 @@ import {
   TagIcon,
 } from "@/components/icons";
 
-export type AccountMenuSection = {
-  id: string;
-  name: string;
-  color: string | null;
-  count: number;
-};
-
 export type AccountMenuWorkspace = {
   slug: string;
   roleLabel: string;
   canEdit: boolean;
-  sections: AccountMenuSection[];
   counts: {
     symbols: number;
     favorites: number;
@@ -172,8 +164,6 @@ export function AccountMenu({ username, workspace }: AccountMenuProps) {
   const base = workspace ? `/w/${workspace.slug}` : null;
   const onList = base !== null && pathname === base;
   const sectionParams = onList ? searchParams.getAll("section") : [];
-  const activeSection =
-    sectionParams.length === 1 && sectionParams[0] ? sectionParams[0] : null;
   const favoritesActive = onList && searchParams.get("favorites") === "1";
   const allActive = onList && sectionParams.length === 0 && !favoritesActive;
   const collectionsActive =
@@ -268,39 +258,6 @@ export function AccountMenu({ username, workspace }: AccountMenuProps) {
                   active={collectionsActive}
                   onNavigate={close}
                 />
-              </div>
-
-              <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-
-              <div className="space-y-0.5">
-                <GroupTitle>Разделы</GroupTitle>
-                {workspace.sections.length > 0 ? (
-                  <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
-                    {workspace.sections.map((section) => (
-                      <MenuLink
-                        key={section.id}
-                        href={`${base}?section=${encodeURIComponent(section.name)}`}
-                        icon={
-                          <span
-                            aria-hidden="true"
-                            className="size-2 rounded-full"
-                            style={{
-                              backgroundColor: section.color ?? "#a1a1aa",
-                            }}
-                          />
-                        }
-                        label={section.name}
-                        count={section.count}
-                        active={activeSection === section.name}
-                        onNavigate={close}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="px-2.5 py-1 text-xs text-zinc-500">
-                    Разделов пока нет.
-                  </p>
-                )}
               </div>
 
               {workspace.canEdit && (

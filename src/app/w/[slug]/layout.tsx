@@ -44,18 +44,11 @@ async function WorkspaceShell({
     await getWorkspaceContext(slug);
 
   const [
-    { data: sections },
     { data: symbols },
     { data: collections },
     { data: favorites },
     { data: profile },
   ] = await Promise.all([
-    supabase
-      .from("sections")
-      .select("id, name, color")
-      .eq("workspace_id", workspace.id)
-      .order("position", { ascending: true })
-      .order("name", { ascending: true }),
     supabase
       .from("symbols")
       .select("id, section_id")
@@ -72,11 +65,6 @@ async function WorkspaceShell({
 
   const symbolRows = symbols ?? [];
   const favoriteIds = new Set((favorites ?? []).map((item) => item.symbol_id));
-  const navSections = (sections ?? []).map((section) => ({
-    ...section,
-    count: symbolRows.filter((symbol) => symbol.section_id === section.id)
-      .length,
-  }));
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
@@ -112,7 +100,6 @@ async function WorkspaceShell({
               slug: workspace.slug,
               roleLabel: roleLabels[role],
               canEdit,
-              sections: navSections,
               counts: {
                 symbols: symbolRows.length,
                 favorites: symbolRows.filter((symbol) =>
