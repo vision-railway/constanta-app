@@ -8,10 +8,10 @@ select no_plan();
 -- Fixtures: direct inserts as postgres (bypasses RLS).
 insert into auth.users (id, email, raw_user_meta_data)
 values
-  ('11111111-1111-1111-1111-111111111111', 'owner@test.local', '{"display_name":"Owner"}'),
-  ('22222222-2222-2222-2222-222222222222', 'editor@test.local', '{"display_name":"Editor"}'),
-  ('33333333-3333-3333-3333-333333333333', 'viewer@test.local', '{"display_name":"Viewer"}'),
-  ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"display_name":"Outsider"}');
+  ('11111111-1111-1111-1111-111111111111', 'owner@test.local', '{"username":"Owner"}'),
+  ('22222222-2222-2222-2222-222222222222', 'editor@test.local', '{"username":"Editor"}'),
+  ('33333333-3333-3333-3333-333333333333', 'viewer@test.local', '{"username":"Viewer"}'),
+  ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"username":"Outsider"}');
 
 insert into public.workspaces (id, name, slug, created_by)
 values (
@@ -74,7 +74,7 @@ values
 
 -- Registration trigger.
 select is(
-  (select display_name from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
+  (select username from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
   'Owner',
   'registration creates a profile'
 );
@@ -95,6 +95,22 @@ select ok(
       and w.is_personal
   ),
   'registration makes the user owner of the personal workspace'
+);
+select throws_ok(
+  $$ insert into auth.users (id, email, raw_user_meta_data)
+     values (
+       '55555555-5555-5555-5555-555555555555',
+       'dup@test.local',
+       '{"username":"owner"}'
+     ) $$,
+  '23505', null,
+  'username is unique case-insensitively'
+);
+select throws_ok(
+  $$ update public.profiles set username = '  '
+     where id = '11111111-1111-1111-1111-111111111111' $$,
+  '23514', null,
+  'username cannot be blank or untrimmed'
 );
 
 -- Editor permissions.

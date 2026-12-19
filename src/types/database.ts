@@ -173,32 +173,32 @@ export type Database = {
           avatar_url: string | null;
           created_at: string;
           default_view: string;
-          display_name: string | null;
           id: string;
           locale: string;
           theme: string;
           updated_at: string;
+          username: string;
         };
         ComputedFields: never;
         Insert: {
           avatar_url?: string | null;
           created_at?: string;
           default_view?: string;
-          display_name?: string | null;
           id: string;
           locale?: string;
           theme?: string;
           updated_at?: string;
+          username: string;
         };
         Update: {
           avatar_url?: string | null;
           created_at?: string;
           default_view?: string;
-          display_name?: string | null;
           id?: string;
           locale?: string;
           theme?: string;
           updated_at?: string;
+          username?: string;
         };
         Relationships: [];
       };

@@ -57,17 +57,17 @@ symbols.origin_symbol_id ──> symbols (set null)
 
 Публичный профиль пользователя. Почта в него не копируется.
 
-| Колонка                    | Тип / ограничения                                          |
-| -------------------------- | ---------------------------------------------------------- |
-| `id`                       | `uuid pk`, ссылка на `auth.users(id)`, `on delete cascade` |
-| `display_name`             | `text`, 1–100 символов или `null`                          |
-| `avatar_url`               | `text`, до 500 символов или `null`                         |
-| `locale`                   | `text not null default 'ru'`, 2–16 символов                |
-| `theme`                    | `text not null default 'system'`, `light / dark / system`  |
-| `default_view`             | `text not null default 'list'`, `list / cards`             |
-| `created_at`, `updated_at` | `timestamptz not null`                                     |
+| Колонка                    | Тип / ограничения                                                         |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `id`                       | `uuid pk`, ссылка на `auth.users(id)`, `on delete cascade`                |
+| `username`                 | `text not null`, 2–100 символов после `trim`, уникален без учёта регистра |
+| `avatar_url`               | `text`, до 500 символов или `null`                                        |
+| `locale`                   | `text not null default 'ru'`, 2–16 символов                               |
+| `theme`                    | `text not null default 'system'`, `light / dark / system`                 |
+| `default_view`             | `text not null default 'list'`, `list / cards`                            |
+| `created_at`, `updated_at` | `timestamptz not null`                                                    |
 
-Создаётся триггером регистрации. Пользователь может менять только свои поля профиля (кроме `id` и таймстемпов).
+Создаётся триггером регистрации. `username` приходит из метаданных регистрации (`raw_user_meta_data ->> 'username'`), а при их отсутствии или слишком коротком значении берётся из email. Пользователь может менять только свои поля профиля (кроме `id` и таймстемпов).
 
 ### `workspaces`
 
@@ -311,7 +311,7 @@ RLS включён на всех таблицах. Права по умолча�
 | Функция / триггер                            | Назначение                                                                                                                                                       |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `private.set_updated_at()`                   | Обновляет `updated_at` у `profiles`, `workspaces`, `sections`, `tags`, `symbols`, `collections`.                                                                 |
-| `private.handle_new_user()`                  | После вставки в `auth.users` создаёт `profiles`, личное пространство со свободным slug и членство `owner`.                                                       |
+| `private.handle_new_user()`                  | После вставки в `auth.users` создаёт `profiles` с логином, личное пространство со свободным slug и членство `owner`.                                             |
 | `private.handle_user_deleted()`              | Перед удалением `auth.users` удаляет личные пространства пользователя. Общие пространства остаются; удаление блокируется, если пользователь — последний `owner`. |
 | `private.add_workspace_owner()`              | После вставки workspace добавляет `created_by` как `owner` (кроме официального пространства).                                                                    |
 | `private.enforce_workspace_immutability()`   | Запрещает менять `id`, `is_personal`, `is_official`, `created_by` (кроме обнуления `created_by` по FK при удалении аккаунта).                                    |
