@@ -5,7 +5,6 @@ import { type FormEvent, useActionState, useState } from "react";
 import { z } from "zod";
 import {
   createSymbol,
-  deleteSymbol,
   type SymbolFormState,
   updateSymbol,
 } from "@/app/actions/symbols";
@@ -62,10 +61,6 @@ export function SymbolForm({
     SymbolFormState,
     FormData
   >(action, undefined);
-  const [deleteState, deleteAction, deletePending] = useActionState<
-    SymbolFormState,
-    FormData
-  >(deleteSymbol, undefined);
   const [values, setValues] = useState<Values>({
     name: symbol?.name ?? "",
     latex: symbol?.latex ?? "",
@@ -404,33 +399,6 @@ export function SymbolForm({
           </Link>
         </div>
       </form>
-
-      {symbol && (
-        <form
-          action={deleteAction}
-          onSubmit={(event) => {
-            if (!window.confirm("Удалить символ?")) {
-              event.preventDefault();
-            }
-          }}
-          className="border-t border-zinc-200 pt-4 dark:border-zinc-800"
-        >
-          <input type="hidden" name="workspace_id" value={workspaceId} />
-          <input type="hidden" name="symbol_id" value={symbol.id} />
-          {deleteState?.message && (
-            <p role="alert" className="mb-2 text-sm text-red-600">
-              {deleteState.message}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={deletePending}
-            className="text-sm text-red-600 underline disabled:opacity-50"
-          >
-            {deletePending ? "Удаление…" : "Удалить символ"}
-          </button>
-        </form>
-      )}
     </div>
   );
 }

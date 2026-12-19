@@ -3,49 +3,68 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { toggleCollectionFavorite } from "@/app/actions/collections";
 import { AccountMenu } from "@/components/account-menu";
-import { CollectionPickerButton } from "@/components/collection-picker";
 import { ForkCollectionButton } from "@/components/fork-collection-button";
-import { Markdown } from "@/components/markdown";
-import { Latex } from "@/components/math";
 import {
   LoginLink,
   PageHeader,
   PageLoading,
   PageShell,
 } from "@/components/page-shell";
+import {
+  type PublicCollectionSymbol,
+  PublicCollectionSymbols,
+} from "@/components/public-collection-symbols";
 import { getPersonalAccountMenu } from "@/lib/account-menu";
 import {
-  type CollectionOption,
   getFavoriteCollections,
-  getPersonalWorkspace,
-  getWorkspaceCollections,
+  getPublicSymbolCopyState,
 } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
-import { symbolKindLabels } from "@/lib/validation/symbols";
+import {
+  defaultSortDirection,
+  type SortDirection,
+  type SymbolSortField,
+  type SymbolViewMode,
+} from "@/lib/symbol-display";
 
 export default function PublicCollectionPage({
   params,
+  searchParams,
 }: PageProps<"/c/[workspace]/[collection]">) {
   return (
     <Suspense fallback={<PageLoading />}>
-      <PublicCollectionContent params={params} />
+      <PublicCollectionContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function PublicCollectionContent({
   params,
-}: {
-  params: Promise<{ workspace: string; collection: string }>;
-}) {
+  searchParams,
+}: Pick<PageProps<"/c/[workspace]/[collection]">, "params" | "searchParams">) {
   await io();
   const { workspace: workspaceSlug, collection: collectionSlug } = await params;
+  const queryParams = await searchParams;
+  const fromFavorites = queryParams.from === "favorites";
+  const fromQuery = fromFavorites ? "?from=favorites" : "";
+  const initialView: SymbolViewMode =
+    queryParams.view === "cards" ? "cards" : "list";
+  const initialSort: SymbolSortField =
+    queryParams.sort === "updated" ||
+    queryParams.sort === "created" ||
+    queryParams.sort === "name"
+      ? queryParams.sort
+      : "position";
+  const initialDirection: SortDirection =
+    queryParams.dir === "asc" || queryParams.dir === "desc"
+      ? queryParams.dir
+      : defaultSortDirection(initialSort);
   const supabase = await createClient();
 
   const { data: collection } = await supabase
     .from("collections")
     .select(
-      "id, name, slug, description, is_official, workspaces!inner(id, name, slug), collection_symbols(position, symbols(id, latex, name, aliases, kind, value, unit, notes_md, deleted_at, sections(name, color), symbol_tags(tags(name))))",
+      "id, name, slug, description, is_official, workspaces!inner(id, name, slug), collection_symbols(position, symbols(id, latex, name, kind, value, unit, created_at, updated_at, deleted_at, sections(name, color), symbol_tags(tags(name))))",
     )
     .eq("slug", collectionSlug)
     .eq("workspaces.slug", workspaceSlug)
@@ -57,15 +76,35 @@ async function PublicCollectionContent({
     notFound();
   }
 
-  const symbols = collection.collection_symbols
-    .filter((item) => item.symbols && !item.symbols.deleted_at)
+  const rows = collection.collection_symbols
+    .slice()
     .sort((a, b) => a.position - b.position)
-    .map((item) => item.symbols)
-    .filter((symbol) => symbol !== null);
+    .flatMap((item) => {
+      const symbol = item.symbols;
+      if (!symbol || symbol.deleted_at) return [];
+      return [
+        {
+          id: symbol.id,
+          latex: symbol.latex,
+          name: symbol.name,
+          kind: symbol.kind,
+          value: symbol.value,
+          unit: symbol.unit,
+          created_at: symbol.created_at,
+          updated_at: symbol.updated_at,
+          position: item.position,
+          section: symbol.sections,
+          tags: symbol.symbol_tags
+            .map((tag) => tag.tags?.name)
+            .filter((name): name is string => Boolean(name)),
+        },
+      ];
+    });
 
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub ?? null;
-  const [{ data: profile }, favorites, personalMenu] = userId
+  const symbolIds = rows.map((symbol) => symbol.id);
+  const [{ data: profile }, favorites, personalMenu, copyState] = userId
     ? await Promise.all([
         supabase
           .from("profiles")
@@ -74,73 +113,42 @@ async function PublicCollectionContent({
           .maybeSingle(),
         getFavoriteCollections(supabase, userId),
         getPersonalAccountMenu(supabase, userId),
+        getPublicSymbolCopyState(
+          supabase,
+          userId,
+          collection.workspaces.id,
+          symbolIds,
+        ),
       ])
-    : [{ data: null }, [], undefined];
-  let canCopy = false;
+    : [
+        { data: null },
+        [],
+        undefined,
+        {
+          canCopy: false,
+          collections: [],
+          copiesByOrigin: new Map<
+            string,
+            { symbolId: string; collectionIds: string[] }
+          >(),
+        },
+      ];
 
-  if (userId) {
-    const { data: membership } = await supabase
-      .from("workspace_members")
-      .select("workspace_id")
-      .eq("workspace_id", collection.workspaces.id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    canCopy = !membership;
-  }
-
+  const {
+    canCopy,
+    collections: personalCollections,
+    copiesByOrigin,
+  } = copyState;
   let isFavorite = false;
-  let personalCollections: CollectionOption[] = [];
-  const copiesByOrigin = new Map<
-    string,
-    { symbolId: string; collectionIds: string[] }
-  >();
 
   if (userId && canCopy) {
-    const personal = await getPersonalWorkspace(supabase, userId);
-    const symbolIds = symbols.map((symbol) => symbol.id);
-    const [{ data: star }, collections, { data: copies }] = await Promise.all([
-      supabase
-        .from("collection_stars")
-        .select("collection_id")
-        .eq("user_id", userId)
-        .eq("collection_id", collection.id)
-        .maybeSingle(),
-      personal
-        ? getWorkspaceCollections(supabase, personal.id)
-        : Promise.resolve([]),
-      personal && symbolIds.length > 0
-        ? supabase
-            .from("symbols")
-            .select("id, origin_symbol_id")
-            .eq("workspace_id", personal.id)
-            .is("deleted_at", null)
-            .in("origin_symbol_id", symbolIds)
-        : Promise.resolve({ data: [] }),
-    ]);
-
+    const { data: star } = await supabase
+      .from("collection_stars")
+      .select("collection_id")
+      .eq("user_id", userId)
+      .eq("collection_id", collection.id)
+      .maybeSingle();
     isFavorite = Boolean(star);
-    personalCollections = collections;
-
-    const copyRows = copies ?? [];
-    if (personal && copyRows.length > 0) {
-      const { data: links } = await supabase
-        .from("collection_symbols")
-        .select("symbol_id, collection_id")
-        .eq("workspace_id", personal.id)
-        .in(
-          "symbol_id",
-          copyRows.map((copy) => copy.id),
-        );
-      for (const copy of copyRows) {
-        if (!copy.origin_symbol_id) continue;
-        copiesByOrigin.set(copy.origin_symbol_id, {
-          symbolId: copy.id,
-          collectionIds: (links ?? [])
-            .filter((link) => link.symbol_id === copy.id)
-            .map((link) => link.collection_id),
-        });
-      }
-    }
   }
 
   return (
@@ -155,7 +163,11 @@ async function PublicCollectionContent({
           ) : undefined
         }
         subtitle={collection.workspaces.name}
-        back={{ href: "/collections", label: "Публичные коллекции" }}
+        back={
+          fromFavorites
+            ? { href: "/favorites", label: "Избранное" }
+            : { href: "/collections", label: "Публичные коллекции" }
+        }
         right={
           userId ? (
             <AccountMenu
@@ -202,79 +214,29 @@ async function PublicCollectionContent({
           </div>
         )}
 
-        {symbols.length === 0 ? (
+        {rows.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             В коллекции пока нет символов.
           </p>
         ) : (
-          <ul className="space-y-6">
-            {symbols.map((symbol) => {
-              const tags = symbol.symbol_tags
-                .map((item) => item.tags)
-                .filter((tag) => tag !== null);
+          <PublicCollectionSymbols
+            workspaceSlug={workspaceSlug}
+            collectionSlug={collectionSlug}
+            fromQuery={fromQuery}
+            symbols={rows.map((symbol): PublicCollectionSymbol => {
               const copy = copiesByOrigin.get(symbol.id);
-
-              return (
-                <li
-                  key={symbol.id}
-                  className="space-y-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
-                >
-                  <div className="flex flex-wrap items-start gap-4">
-                    <div className="flex min-h-12 min-w-24 items-center justify-center overflow-x-auto">
-                      <Latex latex={symbol.latex} className="text-xl" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h2 className="font-semibold">{symbol.name}</h2>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        {[
-                          symbol.sections?.name,
-                          symbol.kind ? symbolKindLabels[symbol.kind] : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      {(symbol.value || symbol.unit) && (
-                        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                          {[symbol.value, symbol.unit]
-                            .filter(Boolean)
-                            .join(" ")}
-                        </p>
-                      )}
-                      {symbol.aliases.length > 0 && (
-                        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                          Синонимы: {symbol.aliases.join(", ")}
-                        </p>
-                      )}
-                    </div>
-                    {userId && canCopy && (
-                      <CollectionPickerButton
-                        symbolId={symbol.id}
-                        mode="import"
-                        collections={personalCollections}
-                        initialIds={copy?.collectionIds ?? []}
-                        alreadyImported={Boolean(copy)}
-                        variant="button"
-                        className="shrink-0"
-                      />
-                    )}
-                  </div>
-                  {symbol.notes_md && <Markdown>{symbol.notes_md}</Markdown>}
-                  {tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {tags.map((tag) => (
-                        <span
-                          key={tag.name}
-                          className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                        >
-                          {tag.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              );
+              return {
+                ...symbol,
+                initialCollectionIds: copy?.collectionIds ?? [],
+                alreadyImported: Boolean(copy),
+              };
             })}
-          </ul>
+            canCopy={Boolean(userId && canCopy)}
+            collections={personalCollections}
+            initialView={initialView}
+            initialSort={initialSort}
+            initialDirection={initialDirection}
+          />
         )}
       </div>
     </PageShell>

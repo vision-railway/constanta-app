@@ -4,21 +4,21 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
-import { CopyButton } from "@/components/copy-button";
-import {
-  CheckIcon,
-  GridIcon,
-  ListIcon,
-  PencilIcon,
-  SortIcon,
-} from "@/components/icons";
-import { Latex } from "@/components/math";
+import { PencilIcon } from "@/components/icons";
+import { SymbolList } from "@/components/symbol-list";
+import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
+import {
+  defaultSortDirection,
+  type SortDirection,
+  type SymbolSortField,
+  type SymbolViewMode,
+  sortSymbols,
+} from "@/lib/symbol-display";
 import { symbolKindLabels, symbolKinds } from "@/lib/validation/symbols";
 
 type SymbolKind = (typeof symbolKinds)[number];
-type SortOption = "updated" | "created" | "name";
-type ViewMode = "list" | "cards";
+type SortOption = Exclude<SymbolSortField, "position">;
 type GroupKey = "sections" | "kinds" | "tags";
 type GroupSelection = string[] | null;
 
@@ -42,7 +42,8 @@ type Filters = {
   kinds: GroupSelection;
   tags: GroupSelection;
   sort: SortOption;
-  view: ViewMode;
+  direction: SortDirection;
+  view: SymbolViewMode;
 };
 
 const sortLabels: Record<SortOption, string> = {
@@ -63,6 +64,7 @@ const defaultFilters: Filters = {
   kinds: null,
   tags: null,
   sort: "updated",
+  direction: defaultSortDirection("updated"),
   view: "list",
 };
 
@@ -75,12 +77,17 @@ function parseGroup(params: URLSearchParams, key: string): GroupSelection {
 function parseFilters(params: URLSearchParams): Filters {
   const sort = params.get("sort");
   const view = params.get("view");
+  const dir = params.get("dir");
+  const sortField: SortOption =
+    sort === "created" || sort === "name" ? sort : "updated";
   return {
     q: params.get("q") ?? "",
     sections: parseGroup(params, "section"),
     kinds: parseGroup(params, "kind"),
     tags: parseGroup(params, "tag"),
-    sort: sort === "created" || sort === "name" ? sort : "updated",
+    sort: sortField,
+    direction:
+      dir === "asc" || dir === "desc" ? dir : defaultSortDirection(sortField),
     view: view === "cards" ? "cards" : "list",
   };
 }
@@ -104,6 +111,9 @@ function serializeFilters(filters: Filters) {
   }
 
   if (filters.sort !== defaultFilters.sort) params.set("sort", filters.sort);
+  if (filters.direction !== defaultSortDirection(filters.sort)) {
+    params.set("dir", filters.direction);
+  }
   if (filters.view !== defaultFilters.view) params.set("view", filters.view);
   return params.toString();
 }
@@ -163,6 +173,7 @@ export function SymbolBrowser({
       previous.kinds === filters.kinds &&
       previous.tags === filters.tags &&
       previous.sort === filters.sort &&
+      previous.direction === filters.direction &&
       previous.view === filters.view;
 
     const apply = () => {
@@ -189,29 +200,6 @@ export function SymbolBrowser({
     if (searchString === serializeFilters(filtersRef.current)) return;
     setFilters(parseFilters(new URLSearchParams(searchString)));
   }, [searchString]);
-
-  const [sortOpen, setSortOpen] = useState(false);
-  const sortRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!sortOpen) return;
-
-    function onPointerDown(event: PointerEvent) {
-      if (!sortRef.current?.contains(event.target as Node)) {
-        setSortOpen(false);
-      }
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setSortOpen(false);
-    }
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [sortOpen]);
 
   const sections = useMemo(
     () =>
@@ -300,19 +288,14 @@ export function SymbolBrowser({
       );
     });
 
-    if (filters.sort === "name") {
-      return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "ru"));
-    }
-    const field = filters.sort === "created" ? "created_at" : "updated_at";
-    return [...filtered].sort(
-      (a, b) => Date.parse(b[field]) - Date.parse(a[field]),
-    );
+    return sortSymbols(filtered, filters.sort, filters.direction);
   }, [
     symbols,
     filters.sections,
     filters.kinds,
     filters.tags,
     filters.sort,
+    filters.direction,
     deferredQ,
   ]);
 
@@ -562,97 +545,31 @@ export function SymbolBrowser({
       </aside>
 
       <div className="min-w-0 flex-1 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Найдено: {visible.length}
-          </p>
-          <div className="flex items-center gap-2">
-            <div ref={sortRef} className="relative">
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={sortOpen}
-                aria-label={`Сортировка: ${sortLabels[filters.sort]}`}
-                title={`Сортировка: ${sortLabels[filters.sort]}`}
-                onClick={() => setSortOpen((open) => !open)}
-                className={`inline-flex size-9 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${
-                  sortOpen
-                    ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-                    : ""
-                }`}
-              >
-                <SortIcon />
-              </button>
-              {sortOpen && (
-                <div
-                  role="menu"
-                  aria-label="Сортировка"
-                  className="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-zinc-200 bg-white p-1 text-zinc-900 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                >
-                  {sortOptions.map((option) => {
-                    const active = filters.sort === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
-                        onClick={() => {
-                          setFilters((prev) => ({
-                            ...prev,
-                            sort: option.value,
-                          }));
-                          setSortOpen(false);
-                        }}
-                        className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
-                          active ? "font-medium" : ""
-                        }`}
-                      >
-                        <span className="flex size-4 shrink-0 items-center justify-center">
-                          {active && <CheckIcon />}
-                        </span>
-                        {option.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <fieldset
-              aria-label="Вид отображения"
-              className="m-0 flex min-w-0 items-center gap-0.5 rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700"
-            >
-              {(
-                [
-                  { mode: "list", label: "Список", icon: ListIcon },
-                  { mode: "cards", label: "Карточки", icon: GridIcon },
-                ] as const
-              ).map(({ mode, label, icon: Icon }) => {
-                const active = filters.view === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-label={label}
-                    title={label}
-                    aria-pressed={active}
-                    onClick={() =>
-                      setFilters((prev) => ({ ...prev, view: mode }))
-                    }
-                    className={`inline-flex size-8 items-center justify-center rounded transition-colors ${
-                      active
-                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                        : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                    }`}
-                  >
-                    <Icon />
-                  </button>
-                );
-              })}
-            </fieldset>
-          </div>
-        </div>
+        <SymbolToolbar
+          countLabel={
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Найдено: {visible.length}
+            </p>
+          }
+          sort={filters.sort}
+          sortOptions={sortOptions}
+          direction={filters.direction}
+          onSortChange={(sort) =>
+            setFilters((prev) => ({
+              ...prev,
+              sort: sort as SortOption,
+              direction: defaultSortDirection(sort),
+            }))
+          }
+          onDirectionToggle={() =>
+            setFilters((prev) => ({
+              ...prev,
+              direction: prev.direction === "asc" ? "desc" : "asc",
+            }))
+          }
+          view={filters.view}
+          onViewChange={(view) => setFilters((prev) => ({ ...prev, view }))}
+        />
 
         {activeChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -686,84 +603,31 @@ export function SymbolBrowser({
                 ? "Ничего не найдено."
                 : "Пока нет символов."}
           </p>
-        ) : filters.view === "cards" ? (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {visible.map((symbol) => (
-              <li
-                key={symbol.id}
-                className="relative flex flex-col rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <Link
-                  href={`/w/${workspaceSlug}/symbols/${symbol.id}`}
-                  className="flex flex-1 flex-col gap-3 p-4 pr-24"
-                >
-                  <div className="flex min-h-14 items-center justify-center overflow-x-auto">
-                    <Latex latex={symbol.latex} className="text-xl" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-medium">{symbol.name}</p>
-                    <Meta symbol={symbol} />
-                  </div>
-                </Link>
-                <LatexCode symbol={symbol} className="mx-4 mb-4" />
-                {canEdit && (
-                  <div className="absolute right-3 top-3 flex items-center gap-1">
-                    <CollectionPickerButton
-                      symbolId={symbol.id}
-                      mode="own"
-                      collections={collections}
-                      initialIds={collectionIdsBySymbol[symbol.id] ?? []}
-                    />
-                    <EditLink
-                      slug={workspaceSlug}
-                      id={symbol.id}
-                      name={symbol.name}
-                    />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
         ) : (
-          <ul className="space-y-3">
-            {visible.map((symbol) => (
-              <li
-                key={symbol.id}
-                className="relative rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <Link
-                  href={`/w/${workspaceSlug}/symbols/${symbol.id}`}
-                  className="block p-4 pr-24"
-                >
-                  <div className="flex items-start gap-4">
-                    <div className="flex w-24 shrink-0 items-center justify-center self-stretch overflow-x-auto py-1">
-                      <Latex latex={symbol.latex} className="text-lg" />
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <p className="font-medium">{symbol.name}</p>
-                      <Meta symbol={symbol} />
-                    </div>
-                  </div>
-                </Link>
-                <LatexCode symbol={symbol} className="mx-4 mb-4 sm:ml-32" />
-                {canEdit && (
-                  <div className="absolute right-3 top-3 flex items-center gap-1">
-                    <CollectionPickerButton
-                      symbolId={symbol.id}
-                      mode="own"
-                      collections={collections}
-                      initialIds={collectionIdsBySymbol[symbol.id] ?? []}
-                    />
-                    <EditLink
-                      slug={workspaceSlug}
-                      id={symbol.id}
-                      name={symbol.name}
-                    />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+          <SymbolList
+            symbols={visible}
+            view={filters.view}
+            hrefFor={(symbol) => `/w/${workspaceSlug}/symbols/${symbol.id}`}
+            renderActions={
+              canEdit
+                ? (symbol) => (
+                    <>
+                      <CollectionPickerButton
+                        symbolId={symbol.id}
+                        mode="own"
+                        collections={collections}
+                        initialIds={collectionIdsBySymbol[symbol.id] ?? []}
+                      />
+                      <EditLink
+                        slug={workspaceSlug}
+                        id={symbol.id}
+                        name={symbol.name}
+                      />
+                    </>
+                  )
+                : undefined
+            }
+          />
         )}
       </div>
     </div>
@@ -817,29 +681,6 @@ function FilterCheckboxRow({
   );
 }
 
-function LatexCode({
-  symbol,
-  className = "",
-}: {
-  symbol: BrowserSymbol;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`flex min-w-0 items-center gap-2 rounded-md bg-zinc-100 px-2.5 py-1.5 dark:bg-zinc-900 ${className}`}
-    >
-      <code className="min-w-0 flex-1 break-all font-mono text-xs text-zinc-600 dark:text-zinc-400">
-        {symbol.latex}
-      </code>
-      <CopyButton
-        text={symbol.latex}
-        label={`Копировать LaTeX: ${symbol.name}`}
-        className="bg-white dark:bg-zinc-800"
-      />
-    </div>
-  );
-}
-
 function EditLink({
   slug,
   id,
@@ -858,45 +699,5 @@ function EditLink({
     >
       <PencilIcon />
     </Link>
-  );
-}
-
-function Meta({ symbol }: { symbol: BrowserSymbol }) {
-  const details = [
-    symbol.section?.name,
-    symbol.kind ? symbolKindLabels[symbol.kind] : null,
-  ].filter(Boolean);
-
-  return (
-    <>
-      {details.length > 0 && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {symbol.section?.color && (
-            <span
-              className="mr-1.5 inline-block size-2 rounded-full"
-              style={{ backgroundColor: symbol.section.color }}
-            />
-          )}
-          {details.join(" · ")}
-        </p>
-      )}
-      {(symbol.value || symbol.unit) && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {[symbol.value, symbol.unit].filter(Boolean).join(" ")}
-        </p>
-      )}
-      {symbol.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {symbol.tags.map((name) => (
-            <span
-              key={name}
-              className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-            >
-              {name}
-            </span>
-          ))}
-        </div>
-      )}
-    </>
   );
 }

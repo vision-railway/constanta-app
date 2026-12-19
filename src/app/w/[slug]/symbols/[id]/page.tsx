@@ -39,6 +39,7 @@ async function SymbolContent({
     <main className="flex w-full max-w-3xl flex-col gap-6">
       <SymbolDetail
         symbol={symbol}
+        workspaceId={workspace.id}
         workspaceSlug={workspace.slug}
         canEdit={canEdit}
       />

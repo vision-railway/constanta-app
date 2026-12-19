@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { toggleCollectionFavorite } from "@/app/actions/collections";
 import { AccountMenu } from "@/components/account-menu";
 import { ForkCollectionButton } from "@/components/fork-collection-button";
+import { TrashIcon } from "@/components/icons";
 import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
 import { getPersonalAccountMenu } from "@/lib/account-menu";
 import { getFavoriteCollections } from "@/lib/collections";
@@ -57,7 +58,7 @@ async function FavoritesContent() {
                 className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
               >
                 <Link
-                  href={`/c/${collection.workspace.slug}/${collection.slug}`}
+                  href={`/c/${collection.workspace.slug}/${collection.slug}?from=favorites`}
                   className="min-w-0 flex-1 basis-64"
                 >
                   <p className="font-medium">{collection.name}</p>
@@ -79,9 +80,11 @@ async function FavoritesContent() {
                     />
                     <button
                       type="submit"
-                      className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                      aria-label={`Убрать из избранного: ${collection.name}`}
+                      title="Убрать из избранного"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
-                      Убрать
+                      <TrashIcon />
                     </button>
                   </form>
                   <ForkCollectionButton collectionId={collection.id} />

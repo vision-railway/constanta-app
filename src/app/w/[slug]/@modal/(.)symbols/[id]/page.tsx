@@ -34,6 +34,7 @@ async function SymbolModalContent({
     <Modal path={`/w/${workspace.slug}/symbols/${symbol.id}`}>
       <SymbolDetail
         symbol={symbol}
+        workspaceId={workspace.id}
         workspaceSlug={workspace.slug}
         canEdit={canEdit}
       />

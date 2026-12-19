@@ -1,20 +1,26 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { CopyButton } from "@/components/copy-button";
 import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { Latex } from "@/components/math";
+import { SymbolDeleteButton } from "@/components/symbol-delete-button";
 import type { SymbolDetailData } from "@/lib/symbols";
 import { symbolKindLabels } from "@/lib/validation/symbols";
 
 export function SymbolDetail({
   symbol,
+  workspaceId,
   workspaceSlug,
-  canEdit,
+  canEdit = false,
+  actions,
 }: {
   symbol: SymbolDetailData;
-  workspaceSlug: string;
-  canEdit: boolean;
+  workspaceId?: string;
+  workspaceSlug?: string;
+  canEdit?: boolean;
+  actions?: ReactNode;
 }) {
   const tags = symbol.symbol_tags
     .map((item) => item.tags)
@@ -23,6 +29,33 @@ export function SymbolDetail({
     symbol.sections?.name,
     symbol.kind ? symbolKindLabels[symbol.kind] : null,
   ].filter(Boolean);
+  const footer =
+    actions ??
+    (canEdit && workspaceId && workspaceSlug ? (
+      <>
+        <CollectionPickerButton
+          symbolId={symbol.id}
+          mode="own"
+          collections={symbol.collections}
+          initialIds={symbol.collection_ids}
+          variant="button"
+        />
+        <Link
+          href={`/w/${workspaceSlug}/symbols/${symbol.id}/edit`}
+          aria-label={`Редактировать: ${symbol.name}`}
+          title="Редактировать"
+          className="inline-flex size-9 items-center justify-center rounded-md bg-zinc-900 text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        >
+          <PencilIcon />
+        </Link>
+        <SymbolDeleteButton
+          workspaceId={workspaceId}
+          symbolId={symbol.id}
+          symbolName={symbol.name}
+          className="ml-auto"
+        />
+      </>
+    ) : null);
 
   return (
     <article className="space-y-6">
@@ -118,27 +151,11 @@ export function SymbolDetail({
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        {canEdit && (
-          <CollectionPickerButton
-            symbolId={symbol.id}
-            mode="own"
-            collections={symbol.collections}
-            initialIds={symbol.collection_ids}
-            variant="button"
-          />
-        )}
-        {canEdit && (
-          <Link
-            href={`/w/${workspaceSlug}/symbols/${symbol.id}/edit`}
-            aria-label={`Редактировать: ${symbol.name}`}
-            title="Редактировать"
-            className="inline-flex size-9 items-center justify-center rounded-md bg-zinc-900 text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
-            <PencilIcon />
-          </Link>
-        )}
-      </footer>
+      {footer && (
+        <footer className="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          {footer}
+        </footer>
+      )}
     </article>
   );
 }
