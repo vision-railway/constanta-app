@@ -1,3 +1,27 @@
+# AGENTS.md
+
+## Stack
+- Next.js (App Router) + TypeScript, Tailwind, Supabase.
+- Local: Supabase CLI. Prod: hosted Supabase + Vercel.
+- Package manager: pnpm only (use `pnpm dlx`, never npx/npm/yarn).
+- Lint/format: Biome only (see biome.json). No ESLint or Prettier.
+
+## Commands
+- `pnpm dev` / `pnpm build`
+- `pnpm biome check .` 
+- `pnpm tsc --noEmit`
+- `supabase start` / `supabase db reset` (local only)
+- `supabase gen types typescript --local > src/types/database.ts`
+
+## Rules
+- Do not add packages without asking.
+- Schema changes go in new migrations under supabase/migrations. Never edit applied migrations.
+- Every new table must have RLS enabled and policies.
+- Never run supabase commands against the hosted project without asking.
+- Never commit .env files, service role keys, or production connection strings.
+- Server-only secrets stay out of client components and NEXT_PUBLIC_ variables.
+- Server code uses the server Supabase client, client components use the browser client.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
