@@ -80,7 +80,7 @@ async function WorkspaceContent({
             </span>
             {canEdit && (
               <Link
-                href={`/w/${workspace.slug}/symbols/new`}
+                href={`/w/${workspace.slug}/new-symbol`}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
               >
                 <span aria-hidden="true">+</span>

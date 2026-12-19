@@ -7,7 +7,7 @@ import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function NewSymbolPage({
   params,
-}: PageProps<"/w/[slug]/symbols/new">) {
+}: PageProps<"/w/[slug]/new-symbol">) {
   return (
     <Suspense
       fallback={
