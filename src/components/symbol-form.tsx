@@ -81,6 +81,7 @@ export function SymbolForm({
   );
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [editedFields, setEditedFields] = useState<Set<FieldName>>(new Set());
+  const [notesView, setNotesView] = useState<"write" | "preview">("write");
 
   function clearFieldError(field: FieldName) {
     setClientErrors((prev) =>
@@ -101,7 +102,9 @@ export function SymbolForm({
     return clientErrors[field]?.[0] ?? state?.errors?.[field]?.[0];
   }
 
-  const latexPreview = values.latex.trim() ? renderLatex(values.latex) : null;
+  const latexPreview = values.latex.trim()
+    ? renderLatex(values.latex, true)
+    : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const parsed = symbolSchema.safeParse({
@@ -130,138 +133,141 @@ export function SymbolForm({
         <input type="hidden" name="workspace_id" value={workspaceId} />
         {symbol && <input type="hidden" name="symbol_id" value={symbol.id} />}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor="name" className="block text-sm font-medium">
-              Название
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              required
-              value={values.name}
-              onChange={(event) => setField("name", event.target.value)}
-              className={inputClass}
-            />
-            {getFieldError("name") && (
-              <p className="text-sm text-red-600">{getFieldError("name")}</p>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor="latex" className="block text-sm font-medium">
-              LaTeX-обозначение
-            </label>
-            <input
-              id="latex"
-              name="latex"
-              type="text"
-              required
-              value={values.latex}
-              onChange={(event) => setField("latex", event.target.value)}
-              className={`${inputClass} font-mono`}
-            />
-            {getFieldError("latex") && (
-              <p className="text-sm text-red-600">{getFieldError("latex")}</p>
-            )}
-          </div>
+        <div className="space-y-1">
+          <label htmlFor="name" className="block text-sm font-medium">
+            Название
+          </label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            required
+            value={values.name}
+            onChange={(event) => setField("name", event.target.value)}
+            className={inputClass}
+          />
+          {getFieldError("name") && (
+            <p className="text-sm text-red-600">{getFieldError("name")}</p>
+          )}
         </div>
 
-        {latexPreview && (
-          <div className="space-y-1 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="space-y-1">
+          <label htmlFor="latex" className="block text-sm font-medium">
+            LaTeX-обозначение
+          </label>
+          <textarea
+            id="latex"
+            name="latex"
+            required
+            rows={4}
+            value={values.latex}
+            onChange={(event) => setField("latex", event.target.value)}
+            className={`${inputClass} min-h-28 resize-y font-mono`}
+          />
+          {getFieldError("latex") && (
+            <p className="text-sm text-red-600">{getFieldError("latex")}</p>
+          )}
+          <div className="space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-xs text-zinc-500">Предпросмотр</p>
-            <Latex latex={values.latex} className="text-lg" />
-            {"error" in latexPreview && (
+            <div className="flex min-h-14 items-center justify-center overflow-x-auto py-1 text-center">
+              {latexPreview ? (
+                <Latex
+                  latex={values.latex}
+                  display
+                  className="text-lg [&_.katex-display]:m-0"
+                />
+              ) : (
+                <p className="text-sm text-zinc-500">
+                  Введите LaTeX, чтобы увидеть предпросмотр.
+                </p>
+              )}
+            </div>
+            {latexPreview && "error" in latexPreview && (
               <p className="text-sm text-red-600">{latexPreview.error}</p>
             )}
           </div>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor="kind" className="block text-sm font-medium">
-              Тип
-            </label>
-            <select
-              id="kind"
-              name="kind"
-              value={values.kind}
-              onChange={(event) => setField("kind", event.target.value)}
-              className={inputClass}
-            >
-              <option value="">Не указан</option>
-              {Object.entries(symbolKindLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            {getFieldError("kind") && (
-              <p className="text-sm text-red-600">{getFieldError("kind")}</p>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor="section_id" className="block text-sm font-medium">
-              Раздел
-            </label>
-            <select
-              id="section_id"
-              name="section_id"
-              value={values.section_id}
-              onChange={(event) => setField("section_id", event.target.value)}
-              className={inputClass}
-            >
-              <option value="">Без раздела</option>
-              {sections.map((section) => (
-                <option key={section.id} value={section.id}>
-                  {section.name}
-                </option>
-              ))}
-            </select>
-            {getFieldError("section_id") && (
-              <p className="text-sm text-red-600">
-                {getFieldError("section_id")}
-              </p>
-            )}
-          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor="value" className="block text-sm font-medium">
-              Значение
-            </label>
-            <input
-              id="value"
-              name="value"
-              type="text"
-              value={values.value}
-              onChange={(event) => setField("value", event.target.value)}
-              className={inputClass}
-            />
-            {getFieldError("value") && (
-              <p className="text-sm text-red-600">{getFieldError("value")}</p>
-            )}
-          </div>
+        <div className="space-y-1">
+          <label htmlFor="kind" className="block text-sm font-medium">
+            Тип
+          </label>
+          <select
+            id="kind"
+            name="kind"
+            value={values.kind}
+            onChange={(event) => setField("kind", event.target.value)}
+            className={inputClass}
+          >
+            <option value="">Не указан</option>
+            {Object.entries(symbolKindLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {getFieldError("kind") && (
+            <p className="text-sm text-red-600">{getFieldError("kind")}</p>
+          )}
+        </div>
 
-          <div className="space-y-1">
-            <label htmlFor="unit" className="block text-sm font-medium">
-              Единица измерения
-            </label>
-            <input
-              id="unit"
-              name="unit"
-              type="text"
-              value={values.unit}
-              onChange={(event) => setField("unit", event.target.value)}
-              className={inputClass}
-            />
-            {getFieldError("unit") && (
-              <p className="text-sm text-red-600">{getFieldError("unit")}</p>
-            )}
-          </div>
+        <div className="space-y-1">
+          <label htmlFor="section_id" className="block text-sm font-medium">
+            Раздел
+          </label>
+          <select
+            id="section_id"
+            name="section_id"
+            value={values.section_id}
+            onChange={(event) => setField("section_id", event.target.value)}
+            className={inputClass}
+          >
+            <option value="">Без раздела</option>
+            {sections.map((section) => (
+              <option key={section.id} value={section.id}>
+                {section.name}
+              </option>
+            ))}
+          </select>
+          {getFieldError("section_id") && (
+            <p className="text-sm text-red-600">
+              {getFieldError("section_id")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="value" className="block text-sm font-medium">
+            Значение
+          </label>
+          <input
+            id="value"
+            name="value"
+            type="text"
+            value={values.value}
+            onChange={(event) => setField("value", event.target.value)}
+            className={inputClass}
+          />
+          {getFieldError("value") && (
+            <p className="text-sm text-red-600">{getFieldError("value")}</p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="unit" className="block text-sm font-medium">
+            Единица измерения
+          </label>
+          <input
+            id="unit"
+            name="unit"
+            type="text"
+            value={values.unit}
+            onChange={(event) => setField("unit", event.target.value)}
+            className={inputClass}
+          />
+          {getFieldError("unit") && (
+            <p className="text-sm text-red-600">{getFieldError("unit")}</p>
+          )}
         </div>
 
         <div className="space-y-1">
@@ -282,26 +288,76 @@ export function SymbolForm({
           )}
         </div>
 
-        <div className="space-y-1">
-          <label htmlFor="notes_md" className="block text-sm font-medium">
-            Заметки (Markdown)
-          </label>
-          <textarea
-            id="notes_md"
-            name="notes_md"
-            rows={5}
-            value={values.notes_md}
-            onChange={(event) => setField("notes_md", event.target.value)}
-            className={inputClass}
-          />
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800">
+            <label
+              htmlFor="notes_md"
+              className="block pb-1.5 text-sm font-medium"
+            >
+              Заметки (Markdown)
+            </label>
+            <div
+              role="tablist"
+              aria-label="Режим заметок"
+              className="flex items-center gap-1"
+            >
+              {(
+                [
+                  { value: "write", label: "Написать" },
+                  { value: "preview", label: "Предпросмотр" },
+                ] as const
+              ).map((tab) => {
+                const active = notesView === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    id={`notes-${tab.value}-tab`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls="notes-panel"
+                    onClick={() => setNotesView(tab.value)}
+                    className={`-mb-px border-b-2 px-2.5 py-1.5 text-sm transition-colors ${
+                      active
+                        ? "border-zinc-900 font-medium text-zinc-900 dark:border-zinc-100 dark:text-zinc-100"
+                        : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div
+            id="notes-panel"
+            role="tabpanel"
+            aria-labelledby={`notes-${notesView}-tab`}
+          >
+            <div className={notesView === "write" ? "" : "hidden"}>
+              <textarea
+                id="notes_md"
+                name="notes_md"
+                rows={8}
+                value={values.notes_md}
+                onChange={(event) => setField("notes_md", event.target.value)}
+                className={`${inputClass} resize-y`}
+              />
+            </div>
+            {notesView === "preview" && (
+              <div className="min-h-40 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                {values.notes_md.trim() ? (
+                  <Markdown>{values.notes_md}</Markdown>
+                ) : (
+                  <p className="text-sm text-zinc-500">
+                    Пока нечего показать — введите текст в режиме «Написать».
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
           {getFieldError("notes_md") && (
             <p className="text-sm text-red-600">{getFieldError("notes_md")}</p>
-          )}
-          {values.notes_md.trim() && (
-            <div className="mt-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <p className="mb-2 text-xs text-zinc-500">Предпросмотр</p>
-              <Markdown>{values.notes_md}</Markdown>
-            </div>
           )}
         </div>
 
