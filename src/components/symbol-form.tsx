@@ -9,6 +9,9 @@ import {
   type SymbolFormState,
   updateSymbol,
 } from "@/app/actions/symbols";
+import { Markdown } from "@/components/markdown";
+import { Latex } from "@/components/math";
+import { renderLatex } from "@/lib/katex";
 import { symbolKindLabels, symbolSchema } from "@/lib/validation/symbols";
 
 type FieldErrors = NonNullable<NonNullable<SymbolFormState>["errors"]>;
@@ -102,6 +105,8 @@ export function SymbolForm({
     return clientErrors[field]?.[0] ?? state?.errors?.[field]?.[0];
   }
 
+  const latexPreview = values.latex.trim() ? renderLatex(values.latex) : null;
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const parsed = symbolSchema.safeParse({ ...values, tag_ids: tagIds });
     setEditedFields(new Set());
@@ -163,6 +168,16 @@ export function SymbolForm({
             )}
           </div>
         </div>
+
+        {latexPreview && (
+          <div className="space-y-1 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="text-xs text-zinc-500">Предпросмотр</p>
+            <Latex latex={values.latex} className="text-lg" />
+            {"error" in latexPreview && (
+              <p className="text-sm text-red-600">{latexPreview.error}</p>
+            )}
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
@@ -282,6 +297,12 @@ export function SymbolForm({
           />
           {getFieldError("notes_md") && (
             <p className="text-sm text-red-600">{getFieldError("notes_md")}</p>
+          )}
+          {values.notes_md.trim() && (
+            <div className="mt-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+              <p className="mb-2 text-xs text-zinc-500">Предпросмотр</p>
+              <Markdown>{values.notes_md}</Markdown>
+            </div>
           )}
         </div>
 

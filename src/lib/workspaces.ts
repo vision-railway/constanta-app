@@ -27,6 +27,7 @@ export async function getWorkspaceContext(slug: string) {
 
   return {
     supabase,
+    userId,
     workspace,
     role,
     canEdit: !workspace.is_official && (role === "owner" || role === "editor"),

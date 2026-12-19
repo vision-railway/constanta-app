@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import {
   parseAliases,
   symbolSchema,
   uuidPattern,
 } from "@/lib/validation/symbols";
+import { getEditableContext, getString } from "@/lib/workspace-access";
 import type { Database } from "@/types/database";
 
 export type SymbolFormState =
@@ -29,11 +29,6 @@ export type SymbolFormState =
     }
   | undefined;
 
-function getString(formData: FormData, key: string) {
-  const value = formData.get(key);
-  return typeof value === "string" ? value : "";
-}
-
 function parseSymbolForm(formData: FormData) {
   const tagIds = formData
     .getAll("tag_ids")
@@ -50,42 +45,6 @@ function parseSymbolForm(formData: FormData) {
     aliases: getString(formData, "aliases"),
     tag_ids: tagIds,
   });
-}
-
-async function getEditableContext(workspaceId: string) {
-  if (!uuidPattern.test(workspaceId)) {
-    return { error: "Пространство не найдено." } as const;
-  }
-
-  const supabase = await createClient();
-  const { data: claimsData, error: claimsError } =
-    await supabase.auth.getClaims();
-  const userId = claimsData?.claims?.sub;
-
-  if (claimsError || !userId) {
-    return { error: "Требуется вход." } as const;
-  }
-
-  const { data: workspace } = await supabase
-    .from("workspaces")
-    .select("id, slug, is_official, workspace_members(user_id, role)")
-    .eq("id", workspaceId)
-    .is("deleted_at", null)
-    .maybeSingle();
-
-  if (!workspace) {
-    return { error: "Пространство не найдено." } as const;
-  }
-
-  const role = workspace.workspace_members.find(
-    (member) => member.user_id === userId,
-  )?.role;
-
-  if (workspace.is_official || (role !== "owner" && role !== "editor")) {
-    return { error: "Недостаточно прав для изменения символов." } as const;
-  }
-
-  return { supabase, workspace } as const;
 }
 
 async function getWorkspaceTagIds(

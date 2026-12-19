@@ -1,0 +1,45 @@
+import { createClient } from "@/lib/supabase/server";
+import { uuidPattern } from "@/lib/validation/symbols";
+
+export function getString(formData: FormData, key: string) {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+export async function getEditableContext(workspaceId: string) {
+  if (!uuidPattern.test(workspaceId)) {
+    return { error: "Пространство не найдено." } as const;
+  }
+
+  const supabase = await createClient();
+  const { data: claimsData, error: claimsError } =
+    await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+
+  if (claimsError || !userId) {
+    return { error: "Требуется вход." } as const;
+  }
+
+  const { data: workspace } = await supabase
+    .from("workspaces")
+    .select(
+      "id, slug, is_official, editors_can_publish, workspace_members(user_id, role)",
+    )
+    .eq("id", workspaceId)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!workspace) {
+    return { error: "Пространство не найдено." } as const;
+  }
+
+  const role = workspace.workspace_members.find(
+    (member) => member.user_id === userId,
+  )?.role;
+
+  if (workspace.is_official || (role !== "owner" && role !== "editor")) {
+    return { error: "Недостаточно прав для изменения." } as const;
+  }
+
+  return { supabase, workspace, role } as const;
+}
