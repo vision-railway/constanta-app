@@ -52,16 +52,7 @@ export function CheckboxFilterList({
     );
   }, [items, search]);
 
-  const shown = useMemo(() => {
-    if (expanded) return filtered;
-    const selectedItems = filtered.filter((item) =>
-      selectedSet.has(item.value),
-    );
-    const visibleUnselected = filtered
-      .filter((item) => !selectedSet.has(item.value))
-      .slice(0, Math.max(visibleLimit - selectedItems.length, 0));
-    return [...selectedItems, ...visibleUnselected];
-  }, [expanded, filtered, selectedSet, visibleLimit]);
+  const shown = expanded ? filtered : filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
   const scrollable = expanded && hasMore;
 
