@@ -8,11 +8,13 @@ import {
   CollectionSymbolList,
   type CollectionSymbolRow,
 } from "@/components/collection-symbol-list";
+import { parseCollectionSymbolFilters } from "@/lib/collection-symbol-filters";
 import { getWorkspaceCollections } from "@/lib/collections";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function CollectionPage({
   params,
+  searchParams,
 }: PageProps<"/w/[slug]/collections/[id]">) {
   return (
     <Suspense
@@ -22,18 +24,18 @@ export default function CollectionPage({
         </main>
       }
     >
-      <CollectionContent params={params} />
+      <CollectionContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function CollectionContent({
   params,
-}: {
-  params: Promise<{ slug: string; id: string }>;
-}) {
+  searchParams,
+}: Pick<PageProps<"/w/[slug]/collections/[id]">, "params" | "searchParams">) {
   await io();
   const { slug, id } = await params;
+  const initialFilters = parseCollectionSymbolFilters(await searchParams);
   const { supabase, userId, workspace, canEdit } =
     await getWorkspaceContext(slug);
 
@@ -56,7 +58,7 @@ async function CollectionContent({
     supabase
       .from("collection_symbols")
       .select(
-        "symbol_id, position, symbols(id, latex, name, aliases, kind, value, unit, notes_md, section_id, deleted_at, sections(name, color), symbol_tags(tags(name)))",
+        "symbol_id, position, symbols(id, latex, name, aliases, kind, value, unit, notes_md, section_id, created_at, updated_at, deleted_at, sections(name, color), symbol_tags(tags(name)))",
       )
       .eq("collection_id", id)
       .eq("workspace_id", workspace.id)
@@ -107,6 +109,9 @@ async function CollectionContent({
         tags: symbol.symbol_tags
           .map((tag) => tag.tags?.name)
           .filter((name): name is string => Boolean(name)),
+        created_at: symbol.created_at,
+        updated_at: symbol.updated_at,
+        position: item.position,
       },
     ];
   });
@@ -181,6 +186,7 @@ async function CollectionContent({
             collectionIdsBySymbol={collectionIdsBySymbol}
             sections={sections ?? []}
             availableTags={tags ?? []}
+            initialFilters={initialFilters}
           />
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">

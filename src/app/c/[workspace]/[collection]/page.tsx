@@ -15,17 +15,12 @@ import {
   PublicCollectionSymbols,
 } from "@/components/public-collection-symbols";
 import { getPersonalAccountMenu } from "@/lib/account-menu";
+import { parseCollectionSymbolFilters } from "@/lib/collection-symbol-filters";
 import {
   getFavoriteCollections,
   getPublicSymbolCopyState,
 } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
-import {
-  defaultSortDirection,
-  type SortDirection,
-  type SymbolSortField,
-  type SymbolViewMode,
-} from "@/lib/symbol-display";
 
 export default function PublicCollectionPage({
   params,
@@ -46,18 +41,7 @@ async function PublicCollectionContent({
   const { workspace: workspaceSlug, collection: collectionSlug } = await params;
   const queryParams = await searchParams;
   const fromFavorites = queryParams.from === "favorites";
-  const initialView: SymbolViewMode =
-    queryParams.view === "cards" ? "cards" : "list";
-  const initialSort: SymbolSortField =
-    queryParams.sort === "updated" ||
-    queryParams.sort === "created" ||
-    queryParams.sort === "name"
-      ? queryParams.sort
-      : "position";
-  const initialDirection: SortDirection =
-    queryParams.dir === "asc" || queryParams.dir === "desc"
-      ? queryParams.dir
-      : defaultSortDirection(initialSort);
+  const initialFilters = parseCollectionSymbolFilters(queryParams);
   const supabase = await createClient();
 
   const { data: collection } = await supabase
@@ -234,9 +218,7 @@ async function PublicCollectionContent({
             canCopy={Boolean(userId && canCopy)}
             collections={personalCollections}
             sections={personalSections}
-            initialView={initialView}
-            initialSort={initialSort}
-            initialDirection={initialDirection}
+            initialFilters={initialFilters}
           />
         )}
       </div>
