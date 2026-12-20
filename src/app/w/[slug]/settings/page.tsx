@@ -92,7 +92,7 @@ async function WorkspaceSettingsContent({
   }));
 
   return (
-    <main className="flex w-full max-w-3xl flex-col gap-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div>
         <Link
           href={`/w/${workspace.slug}`}

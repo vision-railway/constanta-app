@@ -38,7 +38,7 @@ async function CollectionsContent({
     .order("updated_at", { ascending: false });
 
   return (
-    <main className="flex w-full max-w-3xl flex-col gap-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       {canEdit ? (
         <CreateDisclosure title="Коллекции" actionLabel="Новая коллекция">
           <CollectionForm workspaceId={workspace.id} />

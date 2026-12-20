@@ -47,7 +47,7 @@ async function TaxonomyContent({
     .order("name", { ascending: true });
 
   return (
-    <main className="flex w-full max-w-3xl flex-col gap-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <TaxonomyManager
         kind={kind}
         workspaceId={workspace.id}
