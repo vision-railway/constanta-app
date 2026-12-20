@@ -17,6 +17,7 @@ import {
 import { Dialog } from "@/components/dialog";
 import { FitLatex } from "@/components/fit-latex";
 import { Markdown } from "@/components/markdown";
+import { type SectionOption, SectionSelect } from "@/components/section-select";
 import { TagPicker } from "@/components/tag-picker";
 import { renderLatex } from "@/lib/katex";
 import { symbolKindLabels, symbolSchema } from "@/lib/validation/symbols";
@@ -59,7 +60,7 @@ export function SymbolForm({
   onSuccess,
 }: {
   workspaceId: string;
-  sections: { id: string; name: string }[];
+  sections: SectionOption[];
   availableTags: { id: string; name: string }[];
   symbol?: SymbolFormSymbol;
   onCancel?: () => void;
@@ -227,20 +228,21 @@ export function SymbolForm({
           <label htmlFor="section_id" className="block text-sm font-medium">
             Раздел
           </label>
-          <select
+          <SectionSelect
             id="section_id"
             name="section_id"
             value={values.section_id}
-            onChange={(event) => setField("section_id", event.target.value)}
+            options={[
+              { value: "", label: "Без раздела" },
+              ...sections.map((section) => ({
+                value: section.id,
+                label: section.name,
+                color: section.color ?? "#a1a1aa",
+              })),
+            ]}
+            onChange={(value) => setField("section_id", value)}
             className={inputClass}
-          >
-            <option value="">Без раздела</option>
-            {sections.map((section) => (
-              <option key={section.id} value={section.id}>
-                {section.name}
-              </option>
-            ))}
-          </select>
+          />
           {getFieldError("section_id") && (
             <p className="text-sm text-red-600">
               {getFieldError("section_id")}

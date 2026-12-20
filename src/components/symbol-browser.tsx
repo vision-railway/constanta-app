@@ -5,6 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { Dialog } from "@/components/dialog";
 import { PencilIcon } from "@/components/icons";
+import type { SectionOption } from "@/components/section-select";
 import { SymbolDetail } from "@/components/symbol-detail";
 import {
   SymbolFormDialog,
@@ -160,7 +161,7 @@ export function SymbolBrowser({
   symbols: BrowserSymbol[];
   collections: CollectionOption[];
   collectionIdsBySymbol: Record<string, string[]>;
-  sections: { id: string; name: string }[];
+  sections: SectionOption[];
   availableTags: { id: string; name: string }[];
 }) {
   const pathname = usePathname();

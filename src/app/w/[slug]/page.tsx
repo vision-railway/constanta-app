@@ -50,7 +50,7 @@ async function WorkspaceContent({
       .eq("workspace_id", workspace.id),
     supabase
       .from("sections")
-      .select("id, name")
+      .select("id, name, color")
       .eq("workspace_id", workspace.id)
       .order("position", { ascending: true })
       .order("name", { ascending: true }),

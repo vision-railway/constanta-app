@@ -52,6 +52,7 @@ export async function getPublicSymbolCopyState(
   const empty = {
     canCopy: false,
     collections: [] as CollectionOption[],
+    sections: [] as { id: string; name: string; color: string | null }[],
     copiesByOrigin: new Map<
       string,
       { symbolId: string; collectionIds: string[] }
@@ -68,19 +69,29 @@ export async function getPublicSymbolCopyState(
   if (membership) return empty;
 
   const personal = await getPersonalWorkspace(supabase, userId);
-  const [{ data: copies }, collections] = await Promise.all([
-    personal && symbolIds.length > 0
-      ? supabase
-          .from("symbols")
-          .select("id, origin_symbol_id")
-          .eq("workspace_id", personal.id)
-          .is("deleted_at", null)
-          .in("origin_symbol_id", symbolIds)
-      : Promise.resolve({ data: [] }),
-    personal
-      ? getWorkspaceCollections(supabase, personal.id)
-      : Promise.resolve([]),
-  ]);
+  const [{ data: copies }, collections, { data: sections }] = await Promise.all(
+    [
+      personal && symbolIds.length > 0
+        ? supabase
+            .from("symbols")
+            .select("id, origin_symbol_id")
+            .eq("workspace_id", personal.id)
+            .is("deleted_at", null)
+            .in("origin_symbol_id", symbolIds)
+        : Promise.resolve({ data: [] }),
+      personal
+        ? getWorkspaceCollections(supabase, personal.id)
+        : Promise.resolve([]),
+      personal
+        ? supabase
+            .from("sections")
+            .select("id, name, color")
+            .eq("workspace_id", personal.id)
+            .order("position", { ascending: true })
+            .order("name", { ascending: true })
+        : Promise.resolve({ data: [] }),
+    ],
+  );
 
   const copiesByOrigin = new Map<
     string,
@@ -110,6 +121,7 @@ export async function getPublicSymbolCopyState(
   return {
     canCopy: true,
     collections: collections ?? [],
+    sections: sections ?? [],
     copiesByOrigin,
   };
 }

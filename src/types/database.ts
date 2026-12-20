@@ -538,7 +538,11 @@ export type Database = {
         Returns: string;
       };
       import_public_symbol: {
-        Args: { p_collection_ids?: string[]; p_symbol_id: string };
+        Args: {
+          p_collection_ids?: string[];
+          p_section_id?: string;
+          p_symbol_id: string;
+        };
         Returns: string;
       };
       set_symbol_collections: {

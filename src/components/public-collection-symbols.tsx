@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { Dialog } from "@/components/dialog";
+import type { SectionOption } from "@/components/section-select";
 import { SymbolDetail } from "@/components/symbol-detail";
 import { SymbolList, type SymbolListItem } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
@@ -36,6 +37,7 @@ export function PublicCollectionSymbols({
   symbols,
   canCopy,
   collections,
+  sections,
   initialView,
   initialSort,
   initialDirection,
@@ -43,6 +45,7 @@ export function PublicCollectionSymbols({
   symbols: PublicCollectionSymbol[];
   canCopy: boolean;
   collections: CollectionOption[];
+  sections: SectionOption[];
   initialView: SymbolViewMode;
   initialSort: SymbolSortField;
   initialDirection: SortDirection;
@@ -122,6 +125,7 @@ export function PublicCollectionSymbols({
                     symbolId={symbol.id}
                     mode="import"
                     collections={collections}
+                    sections={sections}
                     initialIds={symbol.initialCollectionIds}
                     alreadyImported={symbol.alreadyImported}
                   />
@@ -143,6 +147,7 @@ export function PublicCollectionSymbols({
                   symbolId={selected.id}
                   mode="import"
                   collections={collections}
+                  sections={sections}
                   initialIds={selected.initialCollectionIds}
                   alreadyImported={selected.alreadyImported}
                   variant="button"

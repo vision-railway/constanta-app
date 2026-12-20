@@ -9,15 +9,20 @@ import {
 } from "@/app/actions/collections";
 import { Dialog } from "@/components/dialog";
 import { FolderPlusIcon } from "@/components/icons";
+import { type SectionOption, SectionSelect } from "@/components/section-select";
 import type { CollectionOption } from "@/lib/collections";
 
 const triggerBase =
   "inline-flex items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100";
 
+const selectClass =
+  "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
+
 function CollectionPickerDialog({
   symbolId,
   mode,
   collections,
+  sections,
   initialIds,
   alreadyImported,
   onClose,
@@ -25,6 +30,7 @@ function CollectionPickerDialog({
   symbolId: string;
   mode: "own" | "import";
   collections: CollectionOption[];
+  sections: SectionOption[];
   initialIds: string[];
   alreadyImported: boolean;
   onClose: () => void;
@@ -52,7 +58,10 @@ function CollectionPickerDialog({
         ),
       ),
   );
+  const [sectionChoice, setSectionChoice] = useState("none");
   const titleId = useId();
+  const sectionFieldId = useId();
+  const showSection = mode === "import" && !alreadyImported;
 
   useEffect(() => {
     if (!state?.success) return;
@@ -84,7 +93,7 @@ function CollectionPickerDialog({
       ? "Отметьте коллекции, в которых должен быть символ."
       : alreadyImported
         ? "Символ уже в личном аккаунте. Отметьте коллекции, в которых он должен быть."
-        : "Символ будет скопирован в личный аккаунт. Отметьте коллекции, куда его сразу добавить, или оставьте список пустым.";
+        : "Символ будет скопирован в личный аккаунт. Выберите раздел и отметьте коллекции, куда его сразу добавить, или оставьте список пустым.";
   const submitLabel =
     mode === "own" || alreadyImported ? "Сохранить" : "Скопировать";
 
@@ -108,6 +117,35 @@ function CollectionPickerDialog({
             {description}
           </p>
         </div>
+
+        {showSection && (
+          <div className="space-y-1.5">
+            <label
+              htmlFor={sectionFieldId}
+              className="block text-sm font-medium"
+            >
+              Раздел
+            </label>
+            <SectionSelect
+              id={sectionFieldId}
+              name="section_id"
+              value={sectionChoice}
+              options={[
+                { value: "none", label: "Без раздела" },
+                ...sections.map((section) => ({
+                  value: section.id,
+                  label: section.name,
+                  color: section.color ?? "#a1a1aa",
+                })),
+              ]}
+              onChange={setSectionChoice}
+              className={selectClass}
+            />
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              В какое место личного пространства положить символ.
+            </p>
+          </div>
+        )}
 
         {ordered.length > 0 ? (
           <fieldset>
@@ -183,6 +221,7 @@ export function CollectionPickerButton({
   symbolId,
   mode,
   collections,
+  sections = [],
   initialIds,
   alreadyImported = false,
   variant = "icon",
@@ -192,6 +231,7 @@ export function CollectionPickerButton({
   symbolId: string;
   mode: "own" | "import";
   collections: CollectionOption[];
+  sections?: SectionOption[];
   initialIds: string[];
   alreadyImported?: boolean;
   variant?: "icon" | "button";
@@ -226,6 +266,7 @@ export function CollectionPickerButton({
           symbolId={symbolId}
           mode={mode}
           collections={collections}
+          sections={sections}
           initialIds={initialIds}
           alreadyImported={alreadyImported}
           onClose={() => setOpen(false)}

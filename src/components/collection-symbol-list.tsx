@@ -5,6 +5,7 @@ import { removeSymbolFromCollection } from "@/app/actions/collections";
 import { Dialog } from "@/components/dialog";
 import { FitLatex } from "@/components/fit-latex";
 import { TrashIcon } from "@/components/icons";
+import type { SectionOption } from "@/components/section-select";
 import {
   SymbolDetail,
   type SymbolDetailSymbol,
@@ -40,7 +41,7 @@ export function CollectionSymbolList({
   symbols: CollectionSymbolRow[];
   collections: CollectionOption[];
   collectionIdsBySymbol: Record<string, string[]>;
-  sections: { id: string; name: string }[];
+  sections: SectionOption[];
   availableTags: { id: string; name: string }[];
 }) {
   const [dialog, setDialog] = useState<SymbolDialog>(null);

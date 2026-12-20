@@ -173,6 +173,9 @@ function pickerError(error: { code?: string } | null) {
   if (error?.code === "23514") {
     return "В одной из коллекций уже 500 символов.";
   }
+  if (error?.code === "22023") {
+    return "Некорректный раздел.";
+  }
   if (error?.code === "42501") {
     return "Недостаточно прав для изменения коллекций.";
   }
@@ -207,14 +210,24 @@ export async function importPublicSymbol(
 ): Promise<CollectionPickerState> {
   const symbolId = getString(formData, "symbol_id");
   const collectionIds = parseCollectionIds(formData);
+  const sectionRaw = getString(formData, "section_id");
   if (!uuidPattern.test(symbolId) || collectionIds === null) {
     return { error: "Символ или коллекция не найдены." };
+  }
+  if (
+    sectionRaw !== "" &&
+    sectionRaw !== "none" &&
+    !uuidPattern.test(sectionRaw)
+  ) {
+    return { error: "Некорректный раздел." };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("import_public_symbol", {
     p_symbol_id: symbolId,
     p_collection_ids: collectionIds,
+    p_section_id:
+      sectionRaw === "" || sectionRaw === "none" ? undefined : sectionRaw,
   });
 
   if (error) return { error: pickerError(error) };

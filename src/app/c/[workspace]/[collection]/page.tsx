@@ -128,6 +128,7 @@ async function PublicCollectionContent({
         {
           canCopy: false,
           collections: [],
+          sections: [],
           copiesByOrigin: new Map<
             string,
             { symbolId: string; collectionIds: string[] }
@@ -138,6 +139,7 @@ async function PublicCollectionContent({
   const {
     canCopy,
     collections: personalCollections,
+    sections: personalSections,
     copiesByOrigin,
   } = copyState;
   let isFavorite = false;
@@ -231,6 +233,7 @@ async function PublicCollectionContent({
             })}
             canCopy={Boolean(userId && canCopy)}
             collections={personalCollections}
+            sections={personalSections}
             initialView={initialView}
             initialSort={initialSort}
             initialDirection={initialDirection}

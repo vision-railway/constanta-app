@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PlusIcon } from "@/components/icons";
+import type { SectionOption } from "@/components/section-select";
 import { SymbolFormDialog } from "@/components/symbol-form";
 
 export function NewSymbolButton({
@@ -10,7 +11,7 @@ export function NewSymbolButton({
   availableTags,
 }: {
   workspaceId: string;
-  sections: { id: string; name: string }[];
+  sections: SectionOption[];
   availableTags: { id: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
