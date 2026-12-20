@@ -10,11 +10,13 @@ export function Dialog({
   onClose,
   labelledBy,
   panelClassName = "max-w-lg",
+  variant = "dialog",
 }: {
   children: ReactNode;
   onClose: () => void;
   labelledBy?: string;
   panelClassName?: string;
+  variant?: "dialog" | "drawer";
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -49,7 +51,13 @@ export function Dialog({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8">
+    <div
+      className={
+        variant === "drawer"
+          ? "fixed inset-0 z-50 flex justify-end"
+          : "fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8"
+      }
+    >
       <button
         type="button"
         aria-label="Закрыть"
@@ -62,7 +70,11 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`relative z-10 w-full ${panelClassName} rounded-xl bg-white p-6 shadow-xl outline-none dark:bg-zinc-900`}
+        className={
+          variant === "drawer"
+            ? "filter-drawer-in relative z-10 flex h-dvh w-full flex-col overflow-hidden bg-white shadow-2xl outline-none dark:bg-zinc-950"
+            : `relative z-10 w-full ${panelClassName} rounded-xl bg-white p-6 shadow-xl outline-none dark:bg-zinc-900`
+        }
       >
         <button
           type="button"

@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SymbolFilters } from "@/lib/symbol-filters";
-import { SYMBOL_PAGE_SIZE } from "@/lib/symbol-filters";
+import {
+  SYMBOL_PAGE_SIZE,
+  type SymbolFilters,
+  TAG_MATCH_MODE,
+} from "@/lib/symbol-filters";
 import type { symbolKinds } from "@/lib/validation/symbols";
 import type { Database } from "@/types/database";
 
@@ -28,12 +31,19 @@ export type SymbolFacets = {
   tags: Record<string, number>;
 };
 
+export type SymbolFacetTotals = {
+  sections: number;
+  kinds: number;
+  tags: number;
+};
+
 export type SymbolSearchPage = {
   items: BrowserSymbol[];
   collectionIdsBySymbol: Record<string, string[]>;
   total: number;
   allCount: number;
   facets: SymbolFacets;
+  facetTotals: SymbolFacetTotals;
 };
 
 type RawItem = BrowserSymbol & { collection_ids: string[] };
@@ -47,9 +57,10 @@ export async function searchWorkspaceSymbols(
   const { data, error } = await supabase.rpc("search_workspace_symbols", {
     p_workspace_id: workspaceId,
     p_q: filters.q,
-    p_sections: filters.sections ?? undefined,
-    p_kinds: filters.kinds ?? undefined,
-    p_tags: filters.tags ?? undefined,
+    p_sections: filters.sections.length > 0 ? filters.sections : undefined,
+    p_kinds: filters.types.length > 0 ? filters.types : undefined,
+    p_tags: filters.tags.length > 0 ? filters.tags : undefined,
+    p_tags_all: TAG_MATCH_MODE === "all",
     p_sort: filters.sort,
     p_dir: filters.direction,
     p_limit: SYMBOL_PAGE_SIZE,
@@ -65,6 +76,7 @@ export async function searchWorkspaceSymbols(
     total: number;
     allCount: number;
     facets: SymbolFacets;
+    facetTotals: SymbolFacetTotals;
   };
   const collectionIdsBySymbol: Record<string, string[]> = {};
   const items = (result.items ?? []).map(({ collection_ids, ...symbol }) => {
@@ -81,6 +93,11 @@ export async function searchWorkspaceSymbols(
       sections: result.facets?.sections ?? {},
       kinds: result.facets?.kinds ?? {},
       tags: result.facets?.tags ?? {},
+    },
+    facetTotals: {
+      sections: result.facetTotals?.sections ?? 0,
+      kinds: result.facetTotals?.kinds ?? 0,
+      tags: result.facetTotals?.tags ?? 0,
     },
   };
 }

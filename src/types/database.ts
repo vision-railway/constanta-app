@@ -555,6 +555,7 @@ export type Database = {
           p_sections?: string[];
           p_sort?: string;
           p_tags?: string[];
+          p_tags_all?: boolean;
           p_workspace_id: string;
         };
         Returns: Json;

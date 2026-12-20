@@ -3,12 +3,28 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --filter-panel: #fafafa;
+  --filter-surface: #ffffff;
+  --filter-line: #e4e4e7;
+  --filter-hover: #f1f1f3;
+  --filter-active: rgba(234, 88, 12, 0.08);
+  --accent: #ea580c;
+  --accent-text: #c2410c;
+  --danger: #b91c1c;
   color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-filter-panel: var(--filter-panel);
+  --color-filter-surface: var(--filter-surface);
+  --color-filter-line: var(--filter-line);
+  --color-filter-hover: var(--filter-hover);
+  --color-filter-active: var(--filter-active);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -17,6 +33,14 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --filter-panel: #111113;
+    --filter-surface: #1a1a1e;
+    --filter-line: #27272a;
+    --filter-hover: #1e1e22;
+    --filter-active: rgba(249, 115, 22, 0.13);
+    --accent: #ea580c;
+    --accent-text: #fb923c;
+    --danger: #f87171;
     color-scheme: dark;
   }
 }
@@ -30,4 +54,66 @@ body {
 select option {
   background-color: var(--background);
   color: var(--foreground);
+}
+
+.custom-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 161, 170, 0.35) transparent;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: rgba(161, 161, 170, 0.35);
+}
+
+.custom-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(161, 161, 170, 0.6);
+}
+
+.custom-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
+@keyframes filter-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes filter-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.filter-pop-in {
+  animation: filter-pop-in 160ms ease-out;
+}
+
+.filter-drawer-in {
+  animation: filter-drawer-in 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-pop-in,
+  .filter-drawer-in {
+    animation: none;
+  }
 }

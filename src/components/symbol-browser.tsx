@@ -1,13 +1,16 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchWorkspaceSymbolsPage } from "@/app/actions/symbols";
+import type { FilterOption } from "@/components/checkbox-filter-list";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { Dialog } from "@/components/dialog";
 import { PencilIcon } from "@/components/icons";
-import type { SectionOption } from "@/components/section-select";
 import { SymbolDetail } from "@/components/symbol-detail";
+import {
+  type FilterGroupOptions,
+  SymbolFilterPanel,
+} from "@/components/symbol-filter-panel";
 import {
   SymbolFormDialog,
   type SymbolFormSymbol,
@@ -16,23 +19,23 @@ import { SymbolList } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
 import { defaultSortDirection } from "@/lib/symbol-display";
-import {
-  type GroupSelection,
-  parseSymbolFilters,
-  type SymbolFilters,
-  type SymbolSortOption,
-  serializeSymbolFilters,
+import { symbolFilterGroups } from "@/lib/symbol-filter-config";
+import type {
+  SymbolFilterGroupId,
+  SymbolFilters,
+  SymbolSortOption,
 } from "@/lib/symbol-filters";
 import type {
   BrowserSymbol,
   SymbolFacets,
+  SymbolFacetTotals,
   SymbolSearchPage,
 } from "@/lib/symbol-search";
+import { useSymbolFilters } from "@/lib/use-symbol-filters";
 import { symbolKindLabels, symbolKinds } from "@/lib/validation/symbols";
 
 type SymbolKind = (typeof symbolKinds)[number];
 type SortOption = SymbolSortOption;
-type GroupKey = "sections" | "kinds" | "tags";
 
 type SymbolDialog =
   | { mode: "view"; id: string }
@@ -51,10 +54,6 @@ const sortOptions: { value: SortOption; label: string }[] = [
   { value: "name", label: sortLabels.name },
 ];
 
-function getWindowSearch() {
-  return new URLSearchParams(window.location.search).toString();
-}
-
 async function fetchPage(input: {
   slug: string;
   query: string;
@@ -67,10 +66,16 @@ async function fetchPage(input: {
   }
 }
 
-function isGroupAll(selection: GroupSelection, options: readonly string[]) {
-  return (
-    selection === null || options.every((option) => selection.includes(option))
-  );
+function resultLabel(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  const word =
+    mod10 === 1 && mod100 !== 11
+      ? "результат"
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        ? "результата"
+        : "результатов";
+  return `Показать ${count} ${word}`;
 }
 
 export function SymbolBrowser({
@@ -89,93 +94,40 @@ export function SymbolBrowser({
   initialFilters: SymbolFilters;
   initialPage: SymbolSearchPage;
   collections: CollectionOption[];
-  sections: SectionOption[];
+  sections: { id: string; name: string; color: string | null }[];
   availableTags: { id: string; name: string }[];
 }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [filters, setFilters] = useState<SymbolFilters>(initialFilters);
+  const {
+    filters,
+    setFilters,
+    query: filtersKey,
+    setGroup,
+    resetFilters,
+  } = useSymbolFilters(initialFilters);
   const [items, setItems] = useState<BrowserSymbol[]>(initialPage.items);
   const [collectionIdsBySymbol, setCollectionIdsBySymbol] = useState<
     Record<string, string[]>
   >(initialPage.collectionIdsBySymbol);
   const [total, setTotal] = useState(initialPage.total);
-  const [allCount, setAllCount] = useState(initialPage.allCount);
   const [facets, setFacets] = useState<SymbolFacets>(initialPage.facets);
+  const [facetTotals, setFacetTotals] = useState<SymbolFacetTotals>(
+    initialPage.facetTotals,
+  );
   const [offset, setOffset] = useState(initialPage.items.length);
   const [searching, setSearching] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<SymbolDialog>(null);
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const requestIdRef = useRef(0);
-  const loadedQueryRef = useRef(serializeSymbolFilters(initialFilters));
-
-  const previousFiltersRef = useRef(filters);
-  const lastSeenSearchRef = useRef(searchParams.toString());
-  const searchString = searchParams.toString();
+  const loadedQueryRef = useRef(filtersKey);
 
   useEffect(() => {
-    const previous = previousFiltersRef.current;
-    previousFiltersRef.current = filters;
-    if (previous === filters) return;
-
-    const serialized = serializeSymbolFilters(filters);
-    if (serialized === getWindowSearch()) return;
-
-    const onlyQueryChanged =
-      previous.q !== filters.q &&
-      previous.sections === filters.sections &&
-      previous.kinds === filters.kinds &&
-      previous.tags === filters.tags &&
-      previous.sort === filters.sort &&
-      previous.direction === filters.direction &&
-      previous.view === filters.view;
-
-    const apply = () => {
-      const next = serializeSymbolFilters(filters);
-      if (next === getWindowSearch()) return;
-      window.history.replaceState(
-        null,
-        "",
-        next ? `${pathname}?${next}` : pathname,
-      );
-    };
-
-    if (onlyQueryChanged) {
-      const timer = window.setTimeout(apply, 250);
-      return () => window.clearTimeout(timer);
+    if (filtersKey === loadedQueryRef.current) {
+      setSearching(false);
+      return;
     }
-    apply();
-  }, [filters, pathname]);
 
-  useEffect(() => {
-    if (searchString === lastSeenSearchRef.current) return;
-    lastSeenSearchRef.current = searchString;
-    if (searchString !== getWindowSearch()) return;
-    if (searchString === serializeSymbolFilters(filtersRef.current)) return;
-    setFilters(parseSymbolFilters(new URLSearchParams(searchString)));
-  }, [searchString]);
-
-  useEffect(() => {
-    requestIdRef.current += 1;
-    loadedQueryRef.current = serializeSymbolFilters(initialFilters);
-    setFilters(initialFilters);
-    setItems(initialPage.items);
-    setCollectionIdsBySymbol(initialPage.collectionIdsBySymbol);
-    setTotal(initialPage.total);
-    setAllCount(initialPage.allCount);
-    setFacets(initialPage.facets);
-    setOffset(initialPage.items.length);
-    setSearching(false);
-    setLoadingMore(false);
-    setLoadError(null);
-  }, [initialPage, initialFilters]);
-
-  const filtersKey = serializeSymbolFilters(filters);
-  useEffect(() => {
-    if (filtersKey === loadedQueryRef.current) return;
     const requestId = ++requestIdRef.current;
     setSearching(true);
     setLoadingMore(false);
@@ -196,10 +148,10 @@ export function SymbolBrowser({
       setItems(result.items);
       setCollectionIdsBySymbol(result.collectionIdsBySymbol);
       setTotal(result.total);
-      setAllCount(result.allCount);
       setFacets(result.facets);
+      setFacetTotals(result.facetTotals);
       setOffset(result.items.length);
-    }, 200);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [filtersKey, workspaceSlug]);
 
@@ -210,7 +162,7 @@ export function SymbolBrowser({
     setLoadError(null);
     const result = await fetchPage({
       slug: workspaceSlug,
-      query: serializeSymbolFilters(filters),
+      query: filtersKey,
       offset,
     });
     if (requestId !== requestIdRef.current) return;
@@ -232,94 +184,42 @@ export function SymbolBrowser({
     }));
     setOffset((prev) => prev + result.items.length);
     setTotal(result.total);
-    setAllCount(result.allCount);
     setFacets(result.facets);
+    setFacetTotals(result.facetTotals);
   }
 
-  const sections = useMemo(
-    () =>
-      Object.entries(facets.sections)
-        .map(([name, info]) => ({ name, color: info.color }))
-        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [facets],
-  );
-  const sectionNames = useMemo(
-    () => sections.map((section) => section.name),
-    [sections],
-  );
-
-  const tags = useMemo(
-    () => Object.keys(facets.tags).sort((a, b) => a.localeCompare(b, "ru")),
-    [facets],
-  );
-
-  const sectionCounts = useMemo(
-    () =>
-      new Map(
-        Object.entries(facets.sections).map(([name, info]) => [
-          name,
-          info.count,
-        ]),
-      ),
-    [facets],
-  );
-
-  const tagCounts = useMemo(
-    () => new Map(Object.entries(facets.tags)),
-    [facets],
-  );
-
-  const kindCounts = useMemo(
-    () => new Map(Object.entries(facets.kinds)),
-    [facets],
-  );
-
-  function toggleOption(
-    key: GroupKey,
-    option: string,
-    options: readonly string[],
-    checked: boolean,
-  ) {
-    setFilters((prev) => {
-      const current = prev[key] === null ? [...options] : [...prev[key]];
-      const next = checked
-        ? Array.from(new Set([...current, option]))
-        : current.filter((value) => value !== option);
-      const allSelected =
-        options.length > 0 && options.every((value) => next.includes(value));
-      return { ...prev, [key]: allSelected ? null : next };
-    });
-  }
-
-  function resetFilters() {
-    setFilters((prev) => ({
-      ...prev,
-      q: "",
-      sections: null,
-      kinds: null,
-      tags: null,
+  const options = useMemo<FilterGroupOptions>(() => {
+    const sections: FilterOption[] = availableSections.map((section) => ({
+      value: section.name,
+      label: section.name,
+      color: section.color ?? facets.sections[section.name]?.color ?? "#a1a1aa",
+      count: facets.sections[section.name]?.count ?? 0,
     }));
-  }
+    const types: FilterOption[] = symbolKinds.map((kind) => ({
+      value: kind,
+      label: symbolKindLabels[kind],
+      count: facets.kinds[kind] ?? 0,
+    }));
+    const tags: FilterOption[] = availableTags.map((tag) => ({
+      value: tag.name,
+      label: tag.name,
+      count: facets.tags[tag.name] ?? 0,
+    }));
+    return { sections, types, tags };
+  }, [availableSections, availableTags, facets]);
 
-  const allGroups: {
-    key: GroupKey;
-    label: string;
-    options: readonly string[];
-  }[] = [
-    { key: "sections", label: "Раздел", options: sectionNames },
-    { key: "kinds", label: "Тип", options: symbolKinds },
-    { key: "tags", label: "Тег", options: tags },
-  ];
-  const narrowedGroups = allGroups.filter(
-    (group) => !isGroupAll(filters[group.key], group.options),
+  const allCounts: Record<SymbolFilterGroupId, number> = {
+    sections: facetTotals.sections,
+    types: facetTotals.kinds,
+    tags: facetTotals.tags,
+  };
+
+  const activeGroups = symbolFilterGroups.filter(
+    (group) => filters[group.id].length > 0,
   );
-
-  const activeFilterCount = (filters.q.trim() ? 1 : 0) + narrowedGroups.length;
+  const activeFilterCount =
+    activeGroups.length + (filters.q.trim() !== "" ? 1 : 0);
   const hasFilters = activeFilterCount > 0;
-  const hasEmptyGroup =
-    filters.sections?.length === 0 ||
-    filters.kinds?.length === 0 ||
-    filters.tags?.length === 0;
 
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (filters.q.trim()) {
@@ -329,166 +229,22 @@ export function SymbolBrowser({
       clear: () => setFilters((prev) => ({ ...prev, q: "" })),
     });
   }
-  for (const group of narrowedGroups) {
-    const selection = filters[group.key] ?? [];
-    if (selection.length === 0) {
-      activeChips.push({
-        key: `${group.key}:none`,
-        label: `${group.label}: ничего не выбрано`,
-        clear: () => setFilters((prev) => ({ ...prev, [group.key]: null })),
-      });
-      continue;
-    }
-    for (const value of selection) {
+  for (const group of activeGroups) {
+    for (const value of filters[group.id]) {
       const displayValue =
-        group.key === "kinds"
+        group.id === "types"
           ? (symbolKindLabels[value as SymbolKind] ?? value)
           : value;
       activeChips.push({
-        key: `${group.key}:${value}`,
-        label: `${group.label}: ${displayValue}`,
-        clear: () => toggleOption(group.key, value, group.options, false),
+        key: `${group.id}:${value}`,
+        label: `${group.title}: ${displayValue}`,
+        clear: () =>
+          setGroup(
+            group.id,
+            filters[group.id].filter((item) => item !== value),
+          ),
       });
     }
-  }
-
-  function renderFilterPanel(searchId: string) {
-    return (
-      <div className="space-y-5">
-        <div className="space-y-1.5">
-          <label
-            htmlFor={searchId}
-            className="block px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500"
-          >
-            Поиск
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            maxLength={200}
-            value={filters.q}
-            onChange={(event) =>
-              setFilters((prev) => ({ ...prev, q: event.target.value }))
-            }
-            placeholder="Название, синоним, LaTeX…"
-            className="w-full rounded-md border border-zinc-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Раздел
-          </p>
-          <FilterCheckboxRow
-            label="Все разделы"
-            checked={isGroupAll(filters.sections, sectionNames)}
-            count={allCount}
-            disabled={sectionNames.length === 0}
-            onChange={(checked) =>
-              setFilters((prev) => ({
-                ...prev,
-                sections: checked ? null : [],
-              }))
-            }
-          />
-          {sectionNames.length > 0 ? (
-            <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
-              {sections.map((item) => (
-                <FilterCheckboxRow
-                  key={item.name}
-                  label={item.name}
-                  color={item.color}
-                  checked={
-                    filters.sections === null ||
-                    filters.sections.includes(item.name)
-                  }
-                  count={sectionCounts.get(item.name) ?? 0}
-                  onChange={(checked) =>
-                    toggleOption("sections", item.name, sectionNames, checked)
-                  }
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="px-2 py-1 text-xs text-zinc-500">
-              Разделов пока нет.
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1">
-          <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Тип
-          </p>
-          <FilterCheckboxRow
-            label="Все типы"
-            checked={isGroupAll(filters.kinds, symbolKinds)}
-            count={allCount}
-            onChange={(checked) =>
-              setFilters((prev) => ({
-                ...prev,
-                kinds: checked ? null : [],
-              }))
-            }
-          />
-          <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
-            {symbolKinds.map((item) => (
-              <FilterCheckboxRow
-                key={item}
-                label={symbolKindLabels[item]}
-                checked={filters.kinds === null || filters.kinds.includes(item)}
-                count={kindCounts.get(item) ?? 0}
-                onChange={(checked) =>
-                  toggleOption("kinds", item, symbolKinds, checked)
-                }
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <p className="px-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Теги
-          </p>
-          <FilterCheckboxRow
-            label="Все теги"
-            checked={isGroupAll(filters.tags, tags)}
-            count={allCount}
-            disabled={tags.length === 0}
-            onChange={(checked) =>
-              setFilters((prev) => ({ ...prev, tags: checked ? null : [] }))
-            }
-          />
-          {tags.length > 0 ? (
-            <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
-              {tags.map((name) => (
-                <FilterCheckboxRow
-                  key={name}
-                  label={name}
-                  checked={filters.tags === null || filters.tags.includes(name)}
-                  count={tagCounts.get(name) ?? 0}
-                  onChange={(checked) =>
-                    toggleOption("tags", name, tags, checked)
-                  }
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="px-2 py-1 text-xs text-zinc-500">Тегов пока нет.</p>
-          )}
-        </div>
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="w-full rounded-md border border-zinc-300 px-2.5 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
-          >
-            Сбросить фильтры
-          </button>
-        )}
-      </div>
-    );
   }
 
   const selectedSymbol =
@@ -511,37 +267,52 @@ export function SymbolBrowser({
         }
       : undefined;
 
+  function renderPanel() {
+    return (
+      <SymbolFilterPanel
+        filters={filters}
+        options={options}
+        allCounts={allCounts}
+        onGroupChange={setGroup}
+        onQueryChange={(q) => setFilters((prev) => ({ ...prev, q }))}
+      />
+    );
+  }
+
   return (
     <>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <aside className="lg:sticky lg:top-6 lg:w-56 lg:shrink-0">
-          <details className="group rounded-lg border border-zinc-200 lg:hidden dark:border-zinc-800">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium">
-              <span>
-                Фильтры
-                {activeFilterCount > 0 && (
-                  <span className="ml-2 rounded-full bg-zinc-900 px-1.5 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </span>
-              <span
-                aria-hidden="true"
-                className="text-zinc-500 transition-transform group-open:rotate-180"
-              >
-                ▾
-              </span>
-            </summary>
-            <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-              {renderFilterPanel("symbol-search-mobile")}
+        <aside className="hidden lg:sticky lg:top-6 lg:block lg:w-72 lg:shrink-0 xl:w-80">
+          <div className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-xl border border-filter-line bg-filter-panel">
+            <div className="custom-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+              {renderPanel()}
             </div>
-          </details>
-          <div className="hidden rounded-lg border border-zinc-200 p-3 lg:block dark:border-zinc-800">
-            {renderFilterPanel("symbol-search-desktop")}
+            <div className="border-t border-filter-line p-3">
+              <ResetFiltersButton
+                disabled={!hasFilters}
+                count={activeFilterCount}
+                onClick={resetFilters}
+              />
+            </div>
           </div>
         </aside>
 
         <div className="min-w-0 flex-1 space-y-4">
+          <div className="lg:hidden">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(true)}
+              aria-haspopup="dialog"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-filter-line bg-filter-surface px-3 text-sm font-medium transition-colors hover:bg-filter-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Фильтры
+              {activeFilterCount > 0 && (
+                <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] leading-none text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
           <SymbolToolbar
             countLabel={
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -575,7 +346,7 @@ export function SymbolBrowser({
                   key={chip.key}
                   type="button"
                   onClick={chip.clear}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 transition-colors hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 >
                   <span>{chip.label}</span>
                   <span aria-hidden="true">×</span>
@@ -585,7 +356,7 @@ export function SymbolBrowser({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs text-zinc-600 underline dark:text-zinc-400"
+                className="rounded-md px-1 text-xs text-zinc-600 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:text-zinc-400"
               >
                 Сбросить всё
               </button>
@@ -602,11 +373,9 @@ export function SymbolBrowser({
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               {searching
                 ? "Загрузка…"
-                : hasEmptyGroup
-                  ? "Выберите хотя бы один вариант в фильтрах или нажмите «Все»."
-                  : hasFilters
-                    ? "Ничего не найдено."
-                    : "Пока нет символов."}
+                : hasFilters
+                  ? "Ничего не найдено."
+                  : "Пока нет символов."}
             </p>
           ) : (
             <>
@@ -671,6 +440,43 @@ export function SymbolBrowser({
           )}
         </div>
       </div>
+
+      {filtersOpen && (
+        <Dialog
+          variant="drawer"
+          onClose={() => setFiltersOpen(false)}
+          labelledBy="mobile-filters-title"
+        >
+          <div className="flex h-full flex-col">
+            <div className="border-b border-filter-line px-4 py-4 pr-14">
+              <h2 id="mobile-filters-title" className="text-base font-semibold">
+                Фильтры
+              </h2>
+            </div>
+            <div className="custom-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain bg-filter-panel p-4">
+              {renderPanel()}
+            </div>
+            <div className="flex items-center gap-2 border-t border-filter-line bg-filter-panel p-3">
+              <button
+                type="button"
+                onClick={resetFilters}
+                disabled={!hasFilters}
+                className="h-10 shrink-0 rounded-lg border border-filter-line px-3 text-sm font-medium text-danger transition-colors hover:bg-filter-hover disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Сбросить
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="h-10 min-w-0 flex-1 rounded-lg bg-accent px-3 text-sm font-semibold text-white transition-colors hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-filter-panel"
+              >
+                {resultLabel(total)}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+
       {dialog?.mode === "view" && selectedSymbol && (
         <Dialog
           onClose={() => setDialog(null)}
@@ -712,50 +518,29 @@ export function SymbolBrowser({
   );
 }
 
-function FilterCheckboxRow({
-  label,
-  checked,
+function ResetFiltersButton({
+  disabled,
   count,
-  color,
-  disabled = false,
-  onChange,
+  onClick,
 }: {
-  label: string;
-  checked: boolean;
+  disabled: boolean;
   count: number;
-  color?: string | null;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
+  onClick: () => void;
 }) {
   return (
-    <label
-      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${
-        disabled
-          ? "cursor-default opacity-60"
-          : "cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900"
-      }`}
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-filter-line bg-filter-surface px-3 text-sm font-medium transition-colors hover:bg-filter-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-          className="size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
-        />
-        {color !== undefined && (
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: color ?? "#a1a1aa" }}
-          />
-        )}
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-        {count}
-      </span>
-    </label>
+      Сбросить фильтры
+      {count > 0 && (
+        <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] leading-none text-white">
+          {count}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -764,9 +549,9 @@ function EditButton({ name, onEdit }: { name: string; onEdit: () => void }) {
     <button
       type="button"
       onClick={onEdit}
-      aria-label={`Редактировать: ${name}`}
+      aria-label={`Редактировать ${name}`}
       title="Редактировать"
-      className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+      className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
       <PencilIcon />
     </button>

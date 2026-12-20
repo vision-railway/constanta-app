@@ -69,6 +69,7 @@ async function WorkspaceContent({
       </div>
       <Suspense fallback={null}>
         <SymbolBrowser
+          key={workspace.id}
           workspaceId={workspace.id}
           workspaceSlug={workspace.slug}
           canEdit={canEdit}
