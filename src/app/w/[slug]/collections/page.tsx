@@ -1,12 +1,19 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { Suspense } from "react";
 import { CollectionForm } from "@/components/collection-form";
+import {
+  CollectionBadge,
+  CollectionCard,
+  CollectionList,
+  CollectionSearchForm,
+  collectionEmptyMessage,
+} from "@/components/collection-list";
 import { CreateDisclosure } from "@/components/create-disclosure";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function CollectionsPage({
   params,
+  searchParams,
 }: PageProps<"/w/[slug]/collections">) {
   return (
     <Suspense
@@ -16,18 +23,20 @@ export default function CollectionsPage({
         </main>
       }
     >
-      <CollectionsContent params={params} />
+      <CollectionsContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function CollectionsContent({
   params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+  searchParams,
+}: Pick<PageProps<"/w/[slug]/collections">, "params" | "searchParams">) {
   await io();
   const { slug } = await params;
+  const queryParams = await searchParams;
+  const query =
+    typeof queryParams.q === "string" ? queryParams.q.trim().slice(0, 100) : "";
   const { supabase, workspace, canEdit } = await getWorkspaceContext(slug);
 
   const { data: collections } = await supabase
@@ -37,8 +46,17 @@ async function CollectionsContent({
     .is("deleted_at", null)
     .order("updated_at", { ascending: false });
 
+  const needle = query.toLocaleLowerCase("ru");
+  const rows = (collections ?? []).filter(
+    (collection) =>
+      !needle ||
+      [collection.name, collection.description].some((value) =>
+        (value ?? "").toLocaleLowerCase("ru").includes(needle),
+      ),
+  );
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <main className="flex w-full flex-col gap-6">
       {canEdit ? (
         <CreateDisclosure title="Коллекции" actionLabel="Новая коллекция">
           <CollectionForm workspaceId={workspace.id} />
@@ -47,36 +65,36 @@ async function CollectionsContent({
         <h2 className="text-xl font-semibold">Коллекции</h2>
       )}
 
-      <ul className="space-y-3">
-        {collections && collections.length > 0 ? (
-          collections.map((collection) => (
-            <li key={collection.id}>
-              <Link
-                href={`/w/${workspace.slug}/collections/${collection.id}`}
-                className="flex items-start justify-between gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-              >
-                <div className="min-w-0">
-                  <p className="font-medium">{collection.name}</p>
-                  {collection.description && (
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                      {collection.description}
-                    </p>
-                  )}
-                </div>
-                <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+      <CollectionSearchForm
+        action={`/w/${workspace.slug}/collections`}
+        query={query}
+        label="Поиск коллекций"
+        placeholder="Поиск по названию или описанию"
+      />
+
+      {rows.length > 0 ? (
+        <CollectionList>
+          {rows.map((collection) => (
+            <CollectionCard
+              key={collection.id}
+              href={`/w/${workspace.slug}/collections/${collection.id}`}
+              name={collection.name}
+              badge={
+                <CollectionBadge>
                   {collection.visibility === "public"
                     ? "публичная"
                     : "приватная"}
-                </span>
-              </Link>
-            </li>
-          ))
-        ) : (
-          <li className="text-sm text-zinc-600 dark:text-zinc-400">
-            Пока нет коллекций.
-          </li>
-        )}
-      </ul>
+                </CollectionBadge>
+              }
+              description={collection.description}
+            />
+          ))}
+        </CollectionList>
+      ) : (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          {collectionEmptyMessage(query, "Пока нет коллекций.")}
+        </p>
+      )}
     </main>
   );
 }

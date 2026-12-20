@@ -1,7 +1,13 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import {
+  CollectionBadge,
+  CollectionCard,
+  CollectionList,
+  CollectionSearchForm,
+  collectionEmptyMessage,
+} from "@/components/collection-list";
 import {
   LoginLink,
   PageHeader,
@@ -101,67 +107,33 @@ async function PublicCollectionsContent({
       />
 
       <div className="min-w-0 space-y-6">
-        <form method="get" className="flex flex-wrap items-center gap-2">
-          <label htmlFor="public-collections-search" className="sr-only">
-            Поиск публичных коллекций
-          </label>
-          <input
-            id="public-collections-search"
-            name="q"
-            type="search"
-            defaultValue={query}
-            placeholder="Поиск по названию, описанию или пространству"
-            className="min-w-48 flex-1 rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
-          />
-          <button
-            type="submit"
-            className="rounded-md border border-zinc-300 px-3.5 py-2 text-sm font-medium transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            Найти
-          </button>
-          {query && (
-            <Link
-              href="/collections"
-              className="px-2 text-sm text-zinc-600 hover:underline dark:text-zinc-400"
-            >
-              Сбросить
-            </Link>
-          )}
-        </form>
+        <CollectionSearchForm
+          action="/collections"
+          query={query}
+          label="Поиск публичных коллекций"
+          placeholder="Поиск по названию, описанию или пространству"
+        />
 
         {rows.length > 0 ? (
-          <ul className="space-y-3">
+          <CollectionList>
             {rows.map((collection) => (
-              <li key={collection.id}>
-                <Link
-                  href={`/c/${collection.workspace.slug}/${collection.slug}`}
-                  className="block rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">{collection.name}</p>
-                    {collection.isOfficial && (
-                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                        официальная
-                      </span>
-                    )}
-                  </div>
-                  {collection.description && (
-                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                      {collection.description}
-                    </p>
-                  )}
-                  <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                    {collection.workspace.name} · {collection.symbolCount} шт.
-                  </p>
-                </Link>
-              </li>
+              <CollectionCard
+                key={collection.id}
+                href={`/c/${collection.workspace.slug}/${collection.slug}`}
+                name={collection.name}
+                badge={
+                  collection.isOfficial ? (
+                    <CollectionBadge>официальная</CollectionBadge>
+                  ) : undefined
+                }
+                description={collection.description}
+                meta={`${collection.workspace.name} · ${collection.symbolCount} шт.`}
+              />
             ))}
-          </ul>
+          </CollectionList>
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {query
-              ? `По запросу «${query}» ничего не найдено.`
-              : "Публичных коллекций пока нет."}
+            {collectionEmptyMessage(query, "Публичных коллекций пока нет.")}
           </p>
         )}
       </div>
