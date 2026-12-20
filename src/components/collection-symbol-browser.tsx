@@ -2,7 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import type { FilterOption } from "@/components/checkbox-filter-list";
+import {
+  CheckboxFilterList,
+  type FilterOption,
+} from "@/components/checkbox-filter-list";
 import { Dialog } from "@/components/dialog";
 import { DropdownMultiSelect } from "@/components/dropdown-multi-select";
 import { FilterSearchInput } from "@/components/filter-search-input";
@@ -40,11 +43,15 @@ const URL_SYNC_DELAY = 300;
 export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
   symbols,
   initialFilters,
+  sectionFilters,
+  tagFilters,
   renderActions,
   renderDetail,
 }: {
   symbols: T[];
   initialFilters: CollectionSymbolFilters;
+  sectionFilters?: { name: string; color: string | null }[];
+  tagFilters?: { name: string }[];
   renderActions?: (symbol: T) => ReactNode;
   renderDetail?: (symbol: T, close: () => void) => ReactNode;
 }) {
@@ -84,18 +91,101 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
   const filtered = useMemo(
     () =>
       queryMatches.filter((symbol) => {
-        if (filters.types.length === 0) return true;
-        if (symbol.kind === null) {
-          return filters.types.includes(FILTER_UNASSIGNED);
+        if (sectionFilters && filters.sections.length > 0) {
+          if (symbol.section === null) {
+            if (!filters.sections.includes(FILTER_UNASSIGNED)) return false;
+          } else if (!filters.sections.includes(symbol.section.name)) {
+            return false;
+          }
         }
-        return filters.types.includes(symbol.kind);
+        if (filters.types.length > 0) {
+          if (symbol.kind === null) {
+            if (!filters.types.includes(FILTER_UNASSIGNED)) return false;
+          } else if (!filters.types.includes(symbol.kind)) {
+            return false;
+          }
+        }
+        if (tagFilters && filters.tags.length > 0) {
+          if (symbol.tags.length === 0) {
+            if (!filters.tags.includes(FILTER_UNASSIGNED)) return false;
+          } else {
+            const selectedTags = filters.tags.filter(
+              (value) => value !== FILTER_UNASSIGNED,
+            );
+            if (!symbol.tags.some((tag) => selectedTags.includes(tag))) {
+              return false;
+            }
+          }
+        }
+        return true;
       }),
-    [queryMatches, filters.types],
+    [
+      queryMatches,
+      filters.sections,
+      filters.types,
+      filters.tags,
+      sectionFilters,
+      tagFilters,
+    ],
   );
   const sorted = useMemo(
     () => sortSymbols(filtered, filters.sort, filters.direction),
     [filtered, filters.sort, filters.direction],
   );
+
+  const sectionItems = useMemo<FilterOption[]>(() => {
+    if (!sectionFilters) return [];
+    const counts: Record<string, number> = {};
+    let unassigned = 0;
+    for (const symbol of queryMatches) {
+      if (symbol.section === null) {
+        unassigned += 1;
+      } else {
+        counts[symbol.section.name] = (counts[symbol.section.name] ?? 0) + 1;
+      }
+    }
+    return [
+      ...sectionFilters.map((section) => ({
+        value: section.name,
+        label: section.name,
+        color: section.color ?? "#a1a1aa",
+        count: counts[section.name] ?? 0,
+      })),
+      {
+        value: FILTER_UNASSIGNED,
+        label: "Без раздела",
+        color: "#71717a",
+        count: unassigned,
+      },
+    ];
+  }, [sectionFilters, queryMatches]);
+
+  const tagItems = useMemo<FilterOption[]>(() => {
+    if (!tagFilters) return [];
+    const counts: Record<string, number> = {};
+    let unassigned = 0;
+    for (const symbol of queryMatches) {
+      if (symbol.tags.length === 0) {
+        unassigned += 1;
+      } else {
+        for (const tag of symbol.tags) {
+          counts[tag] = (counts[tag] ?? 0) + 1;
+        }
+      }
+    }
+    return [
+      ...tagFilters.map((tag) => ({
+        value: tag.name,
+        label: tag.name,
+        count: counts[tag.name] ?? 0,
+      })),
+      {
+        value: FILTER_UNASSIGNED,
+        label: "Без тегов",
+        count: unassigned,
+      },
+    ];
+  }, [tagFilters, queryMatches]);
 
   const typeItems = useMemo<FilterOption[]>(() => {
     const counts: Record<string, number> = {};
@@ -118,8 +208,6 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
     ];
   }, [queryMatches]);
 
-  const hasFilters = filters.q.trim() !== "" || filters.types.length > 0;
-
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (filters.q.trim()) {
     activeChips.push({
@@ -127,6 +215,19 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
       label: `Поиск: ${filters.q}`,
       clear: () => setFilters((prev) => ({ ...prev, q: "" })),
     });
+  }
+  if (sectionFilters) {
+    for (const value of filters.sections) {
+      activeChips.push({
+        key: `section:${value}`,
+        label: `Раздел: ${value === FILTER_UNASSIGNED ? "Без раздела" : value}`,
+        clear: () =>
+          setFilters((prev) => ({
+            ...prev,
+            sections: prev.sections.filter((item) => item !== value),
+          })),
+      });
+    }
   }
   for (const value of filters.types) {
     const label =
@@ -143,9 +244,30 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
         })),
     });
   }
+  if (tagFilters) {
+    for (const value of filters.tags) {
+      activeChips.push({
+        key: `tag:${value}`,
+        label: `Теги: ${value === FILTER_UNASSIGNED ? "Без тегов" : value}`,
+        clear: () =>
+          setFilters((prev) => ({
+            ...prev,
+            tags: prev.tags.filter((item) => item !== value),
+          })),
+      });
+    }
+  }
+
+  const hasFilters = activeChips.length > 0;
 
   function resetFilters() {
-    setFilters((prev) => ({ ...prev, q: "", types: [] }));
+    setFilters((prev) => ({
+      ...prev,
+      q: "",
+      sections: [],
+      types: [],
+      tags: [],
+    }));
   }
 
   function renderPanel() {
@@ -157,6 +279,21 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
           placeholder="Название, синоним, LaTeX…"
           label="Поиск по символам"
         />
+        {sectionFilters && (
+          <FilterSection title="Раздел" active={filters.sections.length > 0}>
+            <CheckboxFilterList
+              items={sectionItems}
+              selected={filters.sections}
+              allLabel="Все разделы"
+              allCount={queryMatches.length}
+              searchable
+              searchThreshold={8}
+              onChange={(sections) =>
+                setFilters((prev) => ({ ...prev, sections }))
+              }
+            />
+          </FilterSection>
+        )}
         <FilterSection title="Тип" active={filters.types.length > 0}>
           <DropdownMultiSelect
             items={typeItems}
@@ -168,6 +305,19 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
             onChange={(types) => setFilters((prev) => ({ ...prev, types }))}
           />
         </FilterSection>
+        {tagFilters && (
+          <FilterSection title="Теги" active={filters.tags.length > 0}>
+            <CheckboxFilterList
+              items={tagItems}
+              selected={filters.tags}
+              allLabel="Все теги"
+              allCount={queryMatches.length}
+              searchable
+              searchThreshold={8}
+              onChange={(tags) => setFilters((prev) => ({ ...prev, tags }))}
+            />
+          </FilterSection>
+        )}
       </div>
     );
   }

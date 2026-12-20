@@ -65,6 +65,8 @@ export function CollectionSymbolList({
       <CollectionSymbolBrowser
         symbols={symbols}
         initialFilters={initialFilters}
+        sectionFilters={sections}
+        tagFilters={availableTags}
         renderActions={
           canEdit
             ? (symbol) => (
