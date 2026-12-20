@@ -9,6 +9,9 @@ import { signInSchema, signUpSchema } from "@/lib/validation/auth";
 type FieldErrors = NonNullable<NonNullable<AuthFormState>["errors"]>;
 type FieldName = keyof FieldErrors;
 
+const inputClass =
+  "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
+
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignUp = mode === "signup";
   const action = isSignUp ? signUp : signIn;
@@ -19,6 +22,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [editedFields, setEditedFields] = useState<Set<FieldName>>(new Set());
 
@@ -43,6 +47,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           username: formData.get("username"),
           email: formData.get("email"),
           password: formData.get("password"),
+          confirmPassword: formData.get("confirmPassword"),
         })
       : signInSchema.safeParse({
           email: formData.get("email"),
@@ -82,7 +87,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             setEmail(event.target.value);
             clearFieldError("email");
           }}
-          className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
+          className={inputClass}
         />
         {getFieldError("email") && (
           <p className="text-sm text-red-600">{getFieldError("email")}</p>
@@ -105,7 +110,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               setUsername(event.target.value);
               clearFieldError("username");
             }}
-            className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
+            className={inputClass}
           />
           {getFieldError("username") && (
             <p className="text-sm text-red-600">{getFieldError("username")}</p>
@@ -114,9 +119,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       )}
 
       <div className="space-y-1">
-        <label htmlFor="password" className="block text-sm font-medium">
-          Пароль
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="password" className="block text-sm font-medium">
+            Пароль
+          </label>
+          {!isSignUp && (
+            <Link
+              href="/forgot-password"
+              className="text-xs text-zinc-600 underline dark:text-zinc-400"
+            >
+              Забыли пароль?
+            </Link>
+          )}
+        </div>
         <input
           id="password"
           name="password"
@@ -128,12 +143,41 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             setPassword(event.target.value);
             clearFieldError("password");
           }}
-          className="w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
+          className={inputClass}
         />
         {getFieldError("password") && (
           <p className="text-sm text-red-600">{getFieldError("password")}</p>
         )}
       </div>
+
+      {isSignUp && (
+        <div className="space-y-1">
+          <label
+            htmlFor="confirmPassword"
+            className="block text-sm font-medium"
+          >
+            Повторите пароль
+          </label>
+          <input
+            id="confirmPassword"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={confirmPassword}
+            onChange={(event) => {
+              setConfirmPassword(event.target.value);
+              clearFieldError("confirmPassword");
+            }}
+            className={inputClass}
+          />
+          {getFieldError("confirmPassword") && (
+            <p className="text-sm text-red-600">
+              {getFieldError("confirmPassword")}
+            </p>
+          )}
+        </div>
+      )}
 
       {state?.message && (
         <p role="alert" className="text-sm text-red-600">
