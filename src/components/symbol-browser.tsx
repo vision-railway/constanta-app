@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchWorkspaceSymbolsPage } from "@/app/actions/symbols";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { Dialog } from "@/components/dialog";
 import { PencilIcon } from "@/components/icons";
@@ -14,50 +15,29 @@ import {
 import { SymbolList } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
+import { defaultSortDirection } from "@/lib/symbol-display";
 import {
-  defaultSortDirection,
-  type SortDirection,
-  type SymbolSortField,
-  type SymbolViewMode,
-  sortSymbols,
-} from "@/lib/symbol-display";
+  type GroupSelection,
+  parseSymbolFilters,
+  type SymbolFilters,
+  type SymbolSortOption,
+  serializeSymbolFilters,
+} from "@/lib/symbol-filters";
+import type {
+  BrowserSymbol,
+  SymbolFacets,
+  SymbolSearchPage,
+} from "@/lib/symbol-search";
 import { symbolKindLabels, symbolKinds } from "@/lib/validation/symbols";
 
 type SymbolKind = (typeof symbolKinds)[number];
-type SortOption = Exclude<SymbolSortField, "position">;
+type SortOption = SymbolSortOption;
 type GroupKey = "sections" | "kinds" | "tags";
-type GroupSelection = string[] | null;
-
-export type BrowserSymbol = {
-  id: string;
-  latex: string;
-  name: string;
-  aliases: string[];
-  kind: SymbolKind | null;
-  value: string | null;
-  unit: string | null;
-  notes_md: string;
-  section_id: string | null;
-  created_at: string;
-  updated_at: string;
-  section: { name: string; color: string | null } | null;
-  tags: string[];
-};
 
 type SymbolDialog =
   | { mode: "view"; id: string }
   | { mode: "edit"; id: string; backToView: boolean }
   | null;
-
-type Filters = {
-  q: string;
-  sections: GroupSelection;
-  kinds: GroupSelection;
-  tags: GroupSelection;
-  sort: SortOption;
-  direction: SortDirection;
-  view: SymbolViewMode;
-};
 
 const sortLabels: Record<SortOption, string> = {
   updated: "По дате изменения",
@@ -71,74 +51,20 @@ const sortOptions: { value: SortOption; label: string }[] = [
   { value: "name", label: sortLabels.name },
 ];
 
-const defaultFilters: Filters = {
-  q: "",
-  sections: null,
-  kinds: null,
-  tags: null,
-  sort: "updated",
-  direction: defaultSortDirection("updated"),
-  view: "list",
-};
-
-function parseGroup(params: URLSearchParams, key: string): GroupSelection {
-  const values = params.getAll(key);
-  if (values.length === 0) return null;
-  return Array.from(new Set(values.filter((value) => value !== "")));
-}
-
-function parseFilters(params: URLSearchParams): Filters {
-  const sort = params.get("sort");
-  const view = params.get("view");
-  const dir = params.get("dir");
-  const sortField: SortOption =
-    sort === "created" || sort === "name" ? sort : "updated";
-  return {
-    q: params.get("q") ?? "",
-    sections: parseGroup(params, "section"),
-    kinds: parseGroup(params, "kind"),
-    tags: parseGroup(params, "tag"),
-    sort: sortField,
-    direction:
-      dir === "asc" || dir === "desc" ? dir : defaultSortDirection(sortField),
-    view: view === "cards" ? "cards" : "list",
-  };
-}
-
-function serializeFilters(filters: Filters) {
-  const params = new URLSearchParams();
-  if (filters.q !== "") params.set("q", filters.q);
-
-  const groups: [string, GroupSelection][] = [
-    ["section", filters.sections],
-    ["kind", filters.kinds],
-    ["tag", filters.tags],
-  ];
-  for (const [key, values] of groups) {
-    if (values === null) continue;
-    if (values.length === 0) {
-      params.append(key, "");
-      continue;
-    }
-    for (const value of values) params.append(key, value);
-  }
-
-  if (filters.sort !== defaultFilters.sort) params.set("sort", filters.sort);
-  if (filters.direction !== defaultSortDirection(filters.sort)) {
-    params.set("dir", filters.direction);
-  }
-  if (filters.view !== defaultFilters.view) params.set("view", filters.view);
-  return params.toString();
-}
-
 function getWindowSearch() {
   return new URLSearchParams(window.location.search).toString();
 }
 
-function matchesGroup(selection: GroupSelection, values: string[]) {
-  if (selection === null) return true;
-  if (selection.length === 0) return false;
-  return values.some((value) => selection.includes(value));
+async function fetchPage(input: {
+  slug: string;
+  query: string;
+  offset: number;
+}) {
+  try {
+    return await fetchWorkspaceSymbolsPage(input);
+  } catch {
+    return { error: "Не удалось загрузить символы." };
+  }
 }
 
 function isGroupAll(selection: GroupSelection, options: readonly string[]) {
@@ -149,29 +75,42 @@ function isGroupAll(selection: GroupSelection, options: readonly string[]) {
 
 export function SymbolBrowser({
   workspaceId,
+  workspaceSlug,
   canEdit,
-  symbols,
+  initialFilters,
+  initialPage,
   collections,
-  collectionIdsBySymbol,
   sections: availableSections,
   availableTags,
 }: {
   workspaceId: string;
+  workspaceSlug: string;
   canEdit: boolean;
-  symbols: BrowserSymbol[];
+  initialFilters: SymbolFilters;
+  initialPage: SymbolSearchPage;
   collections: CollectionOption[];
-  collectionIdsBySymbol: Record<string, string[]>;
   sections: SectionOption[];
   availableTags: { id: string; name: string }[];
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [filters, setFilters] = useState<Filters>(() =>
-    parseFilters(searchParams),
-  );
+  const [filters, setFilters] = useState<SymbolFilters>(initialFilters);
+  const [items, setItems] = useState<BrowserSymbol[]>(initialPage.items);
+  const [collectionIdsBySymbol, setCollectionIdsBySymbol] = useState<
+    Record<string, string[]>
+  >(initialPage.collectionIdsBySymbol);
+  const [total, setTotal] = useState(initialPage.total);
+  const [allCount, setAllCount] = useState(initialPage.allCount);
+  const [facets, setFacets] = useState<SymbolFacets>(initialPage.facets);
+  const [offset, setOffset] = useState(initialPage.items.length);
+  const [searching, setSearching] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<SymbolDialog>(null);
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+  const requestIdRef = useRef(0);
+  const loadedQueryRef = useRef(serializeSymbolFilters(initialFilters));
 
   const previousFiltersRef = useRef(filters);
   const lastSeenSearchRef = useRef(searchParams.toString());
@@ -182,7 +121,7 @@ export function SymbolBrowser({
     previousFiltersRef.current = filters;
     if (previous === filters) return;
 
-    const serialized = serializeFilters(filters);
+    const serialized = serializeSymbolFilters(filters);
     if (serialized === getWindowSearch()) return;
 
     const onlyQueryChanged =
@@ -195,7 +134,7 @@ export function SymbolBrowser({
       previous.view === filters.view;
 
     const apply = () => {
-      const next = serializeFilters(filters);
+      const next = serializeSymbolFilters(filters);
       if (next === getWindowSearch()) return;
       window.history.replaceState(
         null,
@@ -215,26 +154,94 @@ export function SymbolBrowser({
     if (searchString === lastSeenSearchRef.current) return;
     lastSeenSearchRef.current = searchString;
     if (searchString !== getWindowSearch()) return;
-    if (searchString === serializeFilters(filtersRef.current)) return;
-    setFilters(parseFilters(new URLSearchParams(searchString)));
+    if (searchString === serializeSymbolFilters(filtersRef.current)) return;
+    setFilters(parseSymbolFilters(new URLSearchParams(searchString)));
   }, [searchString]);
+
+  useEffect(() => {
+    requestIdRef.current += 1;
+    loadedQueryRef.current = serializeSymbolFilters(initialFilters);
+    setFilters(initialFilters);
+    setItems(initialPage.items);
+    setCollectionIdsBySymbol(initialPage.collectionIdsBySymbol);
+    setTotal(initialPage.total);
+    setAllCount(initialPage.allCount);
+    setFacets(initialPage.facets);
+    setOffset(initialPage.items.length);
+    setSearching(false);
+    setLoadingMore(false);
+    setLoadError(null);
+  }, [initialPage, initialFilters]);
+
+  const filtersKey = serializeSymbolFilters(filters);
+  useEffect(() => {
+    if (filtersKey === loadedQueryRef.current) return;
+    const requestId = ++requestIdRef.current;
+    setSearching(true);
+    setLoadingMore(false);
+    setLoadError(null);
+    const timer = window.setTimeout(async () => {
+      const result = await fetchPage({
+        slug: workspaceSlug,
+        query: filtersKey,
+        offset: 0,
+      });
+      if (requestId !== requestIdRef.current) return;
+      setSearching(false);
+      if ("error" in result) {
+        setLoadError(result.error);
+        return;
+      }
+      loadedQueryRef.current = filtersKey;
+      setItems(result.items);
+      setCollectionIdsBySymbol(result.collectionIdsBySymbol);
+      setTotal(result.total);
+      setAllCount(result.allCount);
+      setFacets(result.facets);
+      setOffset(result.items.length);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [filtersKey, workspaceSlug]);
+
+  async function loadMore() {
+    if (loadingMore || searching) return;
+    const requestId = ++requestIdRef.current;
+    setLoadingMore(true);
+    setLoadError(null);
+    const result = await fetchPage({
+      slug: workspaceSlug,
+      query: serializeSymbolFilters(filters),
+      offset,
+    });
+    if (requestId !== requestIdRef.current) return;
+    setLoadingMore(false);
+    if ("error" in result) {
+      setLoadError(result.error);
+      return;
+    }
+    setItems((prev) => {
+      const existing = new Set(prev.map((symbol) => symbol.id));
+      return [
+        ...prev,
+        ...result.items.filter((symbol) => !existing.has(symbol.id)),
+      ];
+    });
+    setCollectionIdsBySymbol((prev) => ({
+      ...prev,
+      ...result.collectionIdsBySymbol,
+    }));
+    setOffset((prev) => prev + result.items.length);
+    setTotal(result.total);
+    setAllCount(result.allCount);
+    setFacets(result.facets);
+  }
 
   const sections = useMemo(
     () =>
-      [
-        ...new Map(
-          symbols
-            .filter((symbol) => symbol.section)
-            .map((symbol) => [
-              symbol.section?.name ?? "",
-              {
-                name: symbol.section?.name ?? "",
-                color: symbol.section?.color ?? null,
-              },
-            ]),
-        ).values(),
-      ].sort((a, b) => a.name.localeCompare(b.name, "ru")),
-    [symbols],
+      Object.entries(facets.sections)
+        .map(([name, info]) => ({ name, color: info.color }))
+        .sort((a, b) => a.name.localeCompare(b.name, "ru")),
+    [facets],
   );
   const sectionNames = useMemo(
     () => sections.map((section) => section.name),
@@ -242,80 +249,30 @@ export function SymbolBrowser({
   );
 
   const tags = useMemo(
-    () =>
-      [...new Set(symbols.flatMap((symbol) => symbol.tags))].sort((a, b) =>
-        a.localeCompare(b, "ru"),
-      ),
-    [symbols],
+    () => Object.keys(facets.tags).sort((a, b) => a.localeCompare(b, "ru")),
+    [facets],
   );
 
-  const sectionCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const symbol of symbols) {
-      if (symbol.section) {
-        counts.set(
-          symbol.section.name,
-          (counts.get(symbol.section.name) ?? 0) + 1,
-        );
-      }
-    }
-    return counts;
-  }, [symbols]);
+  const sectionCounts = useMemo(
+    () =>
+      new Map(
+        Object.entries(facets.sections).map(([name, info]) => [
+          name,
+          info.count,
+        ]),
+      ),
+    [facets],
+  );
 
-  const tagCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const symbol of symbols) {
-      for (const name of symbol.tags) {
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [symbols]);
+  const tagCounts = useMemo(
+    () => new Map(Object.entries(facets.tags)),
+    [facets],
+  );
 
-  const kindCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const symbol of symbols) {
-      if (symbol.kind) {
-        counts.set(symbol.kind, (counts.get(symbol.kind) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [symbols]);
-
-  const deferredQ = useDeferredValue(filters.q);
-  const visible = useMemo(() => {
-    const needle = deferredQ.trim().toLowerCase();
-    const filtered = symbols.filter((symbol) => {
-      if (
-        !matchesGroup(
-          filters.sections,
-          symbol.section ? [symbol.section.name] : [],
-        )
-      ) {
-        return false;
-      }
-      if (!matchesGroup(filters.kinds, symbol.kind ? [symbol.kind] : [])) {
-        return false;
-      }
-      if (!matchesGroup(filters.tags, symbol.tags)) return false;
-      if (!needle) return true;
-      return (
-        symbol.name.toLowerCase().includes(needle) ||
-        symbol.latex.toLowerCase().includes(needle) ||
-        symbol.aliases.some((alias) => alias.toLowerCase().includes(needle))
-      );
-    });
-
-    return sortSymbols(filtered, filters.sort, filters.direction);
-  }, [
-    symbols,
-    filters.sections,
-    filters.kinds,
-    filters.tags,
-    filters.sort,
-    filters.direction,
-    deferredQ,
-  ]);
+  const kindCounts = useMemo(
+    () => new Map(Object.entries(facets.kinds)),
+    [facets],
+  );
 
   function toggleOption(
     key: GroupKey,
@@ -408,6 +365,7 @@ export function SymbolBrowser({
           <input
             id={searchId}
             type="search"
+            maxLength={200}
             value={filters.q}
             onChange={(event) =>
               setFilters((prev) => ({ ...prev, q: event.target.value }))
@@ -424,7 +382,7 @@ export function SymbolBrowser({
           <FilterCheckboxRow
             label="Все разделы"
             checked={isGroupAll(filters.sections, sectionNames)}
-            count={symbols.length}
+            count={allCount}
             disabled={sectionNames.length === 0}
             onChange={(checked) =>
               setFilters((prev) => ({
@@ -465,7 +423,7 @@ export function SymbolBrowser({
           <FilterCheckboxRow
             label="Все типы"
             checked={isGroupAll(filters.kinds, symbolKinds)}
-            count={symbols.length}
+            count={allCount}
             onChange={(checked) =>
               setFilters((prev) => ({
                 ...prev,
@@ -495,7 +453,7 @@ export function SymbolBrowser({
           <FilterCheckboxRow
             label="Все теги"
             checked={isGroupAll(filters.tags, tags)}
-            count={symbols.length}
+            count={allCount}
             disabled={tags.length === 0}
             onChange={(checked) =>
               setFilters((prev) => ({ ...prev, tags: checked ? null : [] }))
@@ -535,7 +493,7 @@ export function SymbolBrowser({
 
   const selectedSymbol =
     dialog && "id" in dialog
-      ? symbols.find((symbol) => symbol.id === dialog.id)
+      ? items.find((symbol) => symbol.id === dialog.id)
       : undefined;
   const editSymbol: SymbolFormSymbol | undefined =
     dialog?.mode === "edit" && selectedSymbol
@@ -587,7 +545,7 @@ export function SymbolBrowser({
           <SymbolToolbar
             countLabel={
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                Найдено: {visible.length}
+                Найдено: {total}
               </p>
             }
             sort={filters.sort}
@@ -634,44 +592,82 @@ export function SymbolBrowser({
             </div>
           )}
 
-          {visible.length === 0 ? (
+          {loadError && (
+            <p role="alert" className="text-sm text-red-600">
+              {loadError}
+            </p>
+          )}
+
+          {items.length === 0 ? (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              {hasEmptyGroup
-                ? "Выберите хотя бы один вариант в фильтрах или нажмите «Все»."
-                : hasFilters
-                  ? "Ничего не найдено."
-                  : "Пока нет символов."}
+              {searching
+                ? "Загрузка…"
+                : hasEmptyGroup
+                  ? "Выберите хотя бы один вариант в фильтрах или нажмите «Все»."
+                  : hasFilters
+                    ? "Ничего не найдено."
+                    : "Пока нет символов."}
             </p>
           ) : (
-            <SymbolList
-              symbols={visible}
-              view={filters.view}
-              onSelect={(symbol) => setDialog({ mode: "view", id: symbol.id })}
-              renderActions={
-                canEdit
-                  ? (symbol) => (
-                      <>
-                        <CollectionPickerButton
-                          symbolId={symbol.id}
-                          mode="own"
-                          collections={collections}
-                          initialIds={collectionIdsBySymbol[symbol.id] ?? []}
-                        />
-                        <EditButton
-                          name={symbol.name}
-                          onEdit={() =>
-                            setDialog({
-                              mode: "edit",
-                              id: symbol.id,
-                              backToView: false,
-                            })
-                          }
-                        />
-                      </>
-                    )
-                  : undefined
-              }
-            />
+            <>
+              <div
+                aria-busy={searching}
+                className={
+                  searching
+                    ? "opacity-60 transition-opacity"
+                    : "transition-opacity"
+                }
+              >
+                <SymbolList
+                  symbols={items}
+                  view={filters.view}
+                  onSelect={(symbol) =>
+                    setDialog({ mode: "view", id: symbol.id })
+                  }
+                  renderActions={
+                    canEdit
+                      ? (symbol) => (
+                          <>
+                            <CollectionPickerButton
+                              symbolId={symbol.id}
+                              mode="own"
+                              collections={collections}
+                              initialIds={
+                                collectionIdsBySymbol[symbol.id] ?? []
+                              }
+                            />
+                            <EditButton
+                              name={symbol.name}
+                              onEdit={() =>
+                                setDialog({
+                                  mode: "edit",
+                                  id: symbol.id,
+                                  backToView: false,
+                                })
+                              }
+                            />
+                          </>
+                        )
+                      : undefined
+                  }
+                />
+              </div>
+              <div className="flex flex-col items-center gap-1.5 pt-1">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Показано {items.length} из {total}
+                </p>
+                {offset < total && (
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore || searching}
+                    className="rounded-md border border-zinc-300 px-4 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  >
+                    {loadingMore ? "Загрузка…" : "Показать ещё"}
+                  </button>
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>

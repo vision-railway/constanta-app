@@ -3,6 +3,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseSymbolFilters } from "@/lib/symbol-filters";
+import {
+  type SymbolSearchPage,
+  searchWorkspaceSymbols,
+} from "@/lib/symbol-search";
 import { uniqueSlug } from "@/lib/unique-slug";
 import {
   parseAliases,
@@ -10,7 +15,40 @@ import {
   uuidPattern,
 } from "@/lib/validation/symbols";
 import { getEditableContext, getString } from "@/lib/workspace-access";
+import { getWorkspaceContext } from "@/lib/workspaces";
 import type { Database } from "@/types/database";
+
+export type SymbolSearchActionResult = SymbolSearchPage | { error: string };
+
+export async function fetchWorkspaceSymbolsPage(input: {
+  slug: string;
+  query: string;
+  offset: number;
+}): Promise<SymbolSearchActionResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const query =
+    typeof input.query === "string" ? input.query.slice(0, 5000) : "";
+  const offset =
+    typeof input.offset === "number" &&
+    Number.isFinite(input.offset) &&
+    input.offset >= 0
+      ? Math.min(Math.floor(input.offset), 1_000_000)
+      : 0;
+
+  const { supabase, workspace } = await getWorkspaceContext(slug);
+  const filters = parseSymbolFilters(new URLSearchParams(query));
+
+  try {
+    return await searchWorkspaceSymbols(
+      supabase,
+      workspace.id,
+      filters,
+      offset,
+    );
+  } catch {
+    return { error: "Не удалось загрузить символы." };
+  }
+}
 
 export type SymbolFormState =
   | {

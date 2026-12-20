@@ -545,6 +545,20 @@ export type Database = {
         };
         Returns: string;
       };
+      search_workspace_symbols: {
+        Args: {
+          p_dir?: string;
+          p_kinds?: string[];
+          p_limit?: number;
+          p_offset?: number;
+          p_q?: string;
+          p_sections?: string[];
+          p_sort?: string;
+          p_tags?: string[];
+          p_workspace_id: string;
+        };
+        Returns: Json;
+      };
       set_symbol_collections: {
         Args: { p_collection_ids?: string[]; p_symbol_id: string };
         Returns: undefined;
