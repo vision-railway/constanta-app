@@ -56,8 +56,11 @@ export function DropdownMultiSelect({
   }, [items, search]);
 
   const allActive =
-    selected.length === 0 ||
-    (items.length > 0 && items.every((item) => selectedSet.has(item.value)));
+    items.length > 0 && items.every((item) => selectedSet.has(item.value));
+
+  function toggleAll() {
+    onChange(allActive ? [] : items.map((item) => item.value));
+  }
 
   const names = selected.map(
     (value) => items.find((item) => item.value === value)?.label ?? value,
@@ -216,7 +219,7 @@ export function DropdownMultiSelect({
                   checked={allActive}
                   highlighted={allActive}
                   disabled={items.length === 0}
-                  onToggle={() => onChange([])}
+                  onToggle={toggleAll}
                 />
               )}
               {filtered.map((item, index) => {

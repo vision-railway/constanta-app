@@ -38,8 +38,11 @@ export function CheckboxFilterList({
   const showSearch = searchable && items.length > searchThreshold;
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const allActive =
-    selected.length === 0 ||
-    (items.length > 0 && items.every((item) => selectedSet.has(item.value)));
+    items.length > 0 && items.every((item) => selectedSet.has(item.value));
+
+  function toggleAll() {
+    onChange(allActive ? [] : items.map((item) => item.value));
+  }
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase("ru");
@@ -97,7 +100,7 @@ export function CheckboxFilterList({
           checked={allActive}
           highlighted={allActive}
           disabled={items.length === 0}
-          onChange={() => onChange([])}
+          onChange={toggleAll}
         />
         {shown.map((item) => {
           const checked = selectedSet.has(item.value);
