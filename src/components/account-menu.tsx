@@ -202,44 +202,8 @@ export function AccountMenu({
 
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
 
-          <div className="space-y-0.5">
-            <GroupTitle>Аккаунт</GroupTitle>
-            <MenuLink
-              href="/workspaces"
-              icon={<BuildingIcon />}
-              label="Пространства"
-              active={pathname === "/workspaces"}
-              onNavigate={close}
-            />
-            <MenuLink
-              href="/collections"
-              icon={<BookOpenIcon />}
-              label="Публичные коллекции"
-              active={publicCollectionsActive}
-              onNavigate={close}
-            />
-            <MenuLink
-              href="/favorites"
-              icon={<StarIcon />}
-              label="Избранное"
-              count={favoritesCount}
-              active={favoritesActive}
-              onNavigate={close}
-            />
-            {!workspace && (
-              <MenuLink
-                href="/"
-                icon={<SigmaIcon />}
-                label="Личный аккаунт"
-                onNavigate={close}
-              />
-            )}
-          </div>
-
           {workspace && base && (
             <>
-              <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-
               <div className="space-y-0.5">
                 <GroupTitle>
                   {workspace.isPersonal ? "Личный аккаунт" : "Пространство"}
@@ -258,6 +222,14 @@ export function AccountMenu({
                   label="Коллекции"
                   count={workspace.counts.collections}
                   active={collectionsActive}
+                  onNavigate={close}
+                />
+                <MenuLink
+                  href="/favorites"
+                  icon={<StarIcon />}
+                  label="Избранное"
+                  count={favoritesCount}
+                  active={favoritesActive}
                   onNavigate={close}
                 />
                 {!workspace.isPersonal &&
@@ -296,8 +268,46 @@ export function AccountMenu({
                   </div>
                 </>
               )}
+
+              <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
             </>
           )}
+
+          <div className="space-y-0.5">
+            <GroupTitle>Аккаунт</GroupTitle>
+            <MenuLink
+              href="/workspaces"
+              icon={<BuildingIcon />}
+              label="Пространства"
+              active={pathname === "/workspaces"}
+              onNavigate={close}
+            />
+            <MenuLink
+              href="/collections"
+              icon={<BookOpenIcon />}
+              label="Публичные коллекции"
+              active={publicCollectionsActive}
+              onNavigate={close}
+            />
+            {!workspace && (
+              <>
+                <MenuLink
+                  href="/favorites"
+                  icon={<StarIcon />}
+                  label="Избранное"
+                  count={favoritesCount}
+                  active={favoritesActive}
+                  onNavigate={close}
+                />
+                <MenuLink
+                  href="/"
+                  icon={<SigmaIcon />}
+                  label="Личный аккаунт"
+                  onNavigate={close}
+                />
+              </>
+            )}
+          </div>
 
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
 
