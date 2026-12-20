@@ -24,7 +24,7 @@ async function RedirectToPersonalWorkspace() {
   const userId = claimsData?.claims?.sub;
 
   if (error || !userId) {
-    redirect("/login");
+    redirect("/collections");
   }
 
   const { data: personalWorkspace } = await supabase
