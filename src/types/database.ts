@@ -549,13 +549,16 @@ export type Database = {
         Args: {
           p_dir?: string;
           p_kinds?: string[];
+          p_kinds_none?: boolean;
           p_limit?: number;
           p_offset?: number;
           p_q?: string;
           p_sections?: string[];
+          p_sections_none?: boolean;
           p_sort?: string;
           p_tags?: string[];
           p_tags_all?: boolean;
+          p_tags_none?: boolean;
           p_workspace_id: string;
         };
         Returns: Json;

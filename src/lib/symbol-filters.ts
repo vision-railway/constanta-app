@@ -8,6 +8,9 @@ import {
 export type SymbolSortOption = Exclude<SymbolSortField, "position">;
 export type SymbolFilterGroupId = "sections" | "types" | "tags";
 
+// NUL cannot occur in Postgres text, so this value cannot collide with a real name.
+export const FILTER_UNASSIGNED = "\u0000none";
+
 // Tag groups match any selected tag by default. Change to "all" to require every selected tag.
 export const TAG_MATCH_MODE: "any" | "all" = "any";
 
@@ -43,7 +46,11 @@ function getFirstValue(params: FilterParams, key: string) {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
-function parseGroup(params: FilterParams, keys: string[]): string[] {
+function parseGroup(
+  params: FilterParams,
+  keys: string[],
+  noneKey: string,
+): string[] {
   const values: string[] = [];
   for (const key of keys) {
     if (params instanceof URLSearchParams) {
@@ -53,6 +60,9 @@ function parseGroup(params: FilterParams, keys: string[]): string[] {
       if (value !== undefined)
         values.push(...(Array.isArray(value) ? value : [value]));
     }
+  }
+  if (getFirstValue(params, noneKey) === "1") {
+    values.push(FILTER_UNASSIGNED);
   }
   return Array.from(
     new Set(
@@ -71,9 +81,9 @@ export function parseSymbolFilters(params: FilterParams): SymbolFilters {
     sort === "created" || sort === "name" ? sort : "updated";
   return {
     q: getFirstValue(params, "q").slice(0, 200),
-    sections: parseGroup(params, ["section"]),
-    types: parseGroup(params, ["type", "kind"]),
-    tags: parseGroup(params, ["tag"]),
+    sections: parseGroup(params, ["section"], "section_none"),
+    types: parseGroup(params, ["type", "kind"], "type_none"),
+    tags: parseGroup(params, ["tag"], "tag_none"),
     sort: sortField,
     direction:
       dir === "asc" || dir === "desc" ? dir : defaultSortDirection(sortField),
@@ -85,13 +95,19 @@ export function serializeSymbolFilters(filters: SymbolFilters) {
   const params = new URLSearchParams();
   if (filters.q !== "") params.set("q", filters.q);
 
-  const groups: [string, string[]][] = [
-    ["section", filters.sections],
-    ["type", filters.types],
-    ["tag", filters.tags],
+  const groups: [string, string, string[]][] = [
+    ["section", "section_none", filters.sections],
+    ["type", "type_none", filters.types],
+    ["tag", "tag_none", filters.tags],
   ];
-  for (const [key, values] of groups) {
-    for (const value of values) params.append(key, value);
+  for (const [key, noneKey, values] of groups) {
+    for (const value of values) {
+      if (value === FILTER_UNASSIGNED) {
+        params.set(noneKey, "1");
+      } else {
+        params.append(key, value);
+      }
+    }
   }
 
   if (filters.sort !== defaultSymbolFilters.sort) {

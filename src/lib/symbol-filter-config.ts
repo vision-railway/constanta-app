@@ -7,6 +7,7 @@ export type SymbolFilterGroupConfig = {
   searchable: boolean;
   searchThreshold: number;
   allLabel: string;
+  unassignedLabel: string;
   column: string;
 };
 
@@ -18,6 +19,7 @@ export const symbolFilterGroups: readonly SymbolFilterGroupConfig[] = [
     searchable: true,
     searchThreshold: 8,
     allLabel: "Все разделы",
+    unassignedLabel: "Без раздела",
     column: "section_id",
   },
   {
@@ -27,6 +29,7 @@ export const symbolFilterGroups: readonly SymbolFilterGroupConfig[] = [
     searchable: true,
     searchThreshold: 8,
     allLabel: "Любой тип",
+    unassignedLabel: "Без типа",
     column: "kind",
   },
   {
@@ -36,6 +39,7 @@ export const symbolFilterGroups: readonly SymbolFilterGroupConfig[] = [
     searchable: true,
     searchThreshold: 8,
     allLabel: "Все теги",
+    unassignedLabel: "Без тегов",
     column: "tag",
   },
 ];

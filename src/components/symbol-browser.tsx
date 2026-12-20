@@ -20,10 +20,11 @@ import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
 import { defaultSortDirection } from "@/lib/symbol-display";
 import { symbolFilterGroups } from "@/lib/symbol-filter-config";
-import type {
-  SymbolFilterGroupId,
-  SymbolFilters,
-  SymbolSortOption,
+import {
+  FILTER_UNASSIGNED,
+  type SymbolFilterGroupId,
+  type SymbolFilters,
+  type SymbolSortOption,
 } from "@/lib/symbol-filters";
 import type {
   BrowserSymbol,
@@ -53,6 +54,10 @@ const sortOptions: { value: SortOption; label: string }[] = [
   { value: "created", label: sortLabels.created },
   { value: "name", label: sortLabels.name },
 ];
+
+const unassignedLabels = Object.fromEntries(
+  symbolFilterGroups.map((group) => [group.id, group.unassignedLabel]),
+) as Record<SymbolFilterGroupId, string>;
 
 async function fetchPage(input: {
   slug: string;
@@ -189,22 +194,45 @@ export function SymbolBrowser({
   }
 
   const options = useMemo<FilterGroupOptions>(() => {
-    const sections: FilterOption[] = availableSections.map((section) => ({
-      value: section.name,
-      label: section.name,
-      color: section.color ?? facets.sections[section.name]?.color ?? "#a1a1aa",
-      count: facets.sections[section.name]?.count ?? 0,
-    }));
-    const types: FilterOption[] = symbolKinds.map((kind) => ({
-      value: kind,
-      label: symbolKindLabels[kind],
-      count: facets.kinds[kind] ?? 0,
-    }));
-    const tags: FilterOption[] = availableTags.map((tag) => ({
-      value: tag.name,
-      label: tag.name,
-      count: facets.tags[tag.name] ?? 0,
-    }));
+    const sections: FilterOption[] = [
+      ...availableSections.map((section) => ({
+        value: section.name,
+        label: section.name,
+        color:
+          section.color ?? facets.sections[section.name]?.color ?? "#a1a1aa",
+        count: facets.sections[section.name]?.count ?? 0,
+      })),
+      {
+        value: FILTER_UNASSIGNED,
+        label: unassignedLabels.sections,
+        color: "#71717a",
+        count: facets.unassigned.sections,
+      },
+    ];
+    const types: FilterOption[] = [
+      ...symbolKinds.map((kind) => ({
+        value: kind,
+        label: symbolKindLabels[kind],
+        count: facets.kinds[kind] ?? 0,
+      })),
+      {
+        value: FILTER_UNASSIGNED,
+        label: unassignedLabels.types,
+        count: facets.unassigned.types,
+      },
+    ];
+    const tags: FilterOption[] = [
+      ...availableTags.map((tag) => ({
+        value: tag.name,
+        label: tag.name,
+        count: facets.tags[tag.name] ?? 0,
+      })),
+      {
+        value: FILTER_UNASSIGNED,
+        label: unassignedLabels.tags,
+        count: facets.unassigned.tags,
+      },
+    ];
     return { sections, types, tags };
   }, [availableSections, availableTags, facets]);
 
@@ -232,9 +260,11 @@ export function SymbolBrowser({
   for (const group of activeGroups) {
     for (const value of filters[group.id]) {
       const displayValue =
-        group.id === "types"
-          ? (symbolKindLabels[value as SymbolKind] ?? value)
-          : value;
+        value === FILTER_UNASSIGNED
+          ? unassignedLabels[group.id]
+          : group.id === "types"
+            ? (symbolKindLabels[value as SymbolKind] ?? value)
+            : value;
       activeChips.push({
         key: `${group.id}:${value}`,
         label: `${group.title}: ${displayValue}`,

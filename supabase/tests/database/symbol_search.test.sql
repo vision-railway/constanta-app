@@ -45,22 +45,74 @@ select is(
 );
 select is(
   (public.search_workspace_symbols('01000000-0000-0000-0000-000000000001', p_sections => array['A', 'B']) ->> 'total')::integer,
+  3,
+  'selecting every named section still excludes symbols without a section'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_sections => array['A', 'B'],
+    p_sections_none => true
+  ) ->> 'total')::integer,
   4,
-  'selecting every section is equivalent to no section filter'
+  'selecting every section plus the unassigned option is unfiltered'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_sections_none => true
+  ) ->> 'total')::integer,
+  1,
+  'the unassigned section option finds symbols without a section'
 );
 select is(
   (public.search_workspace_symbols(
     '01000000-0000-0000-0000-000000000001',
     p_kinds => array['constant', 'variable', 'label', 'operator', 'unit', 'other']
   ) ->> 'total')::integer,
+  3,
+  'selecting every named kind still excludes symbols without a kind'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_kinds => array['constant', 'variable', 'label', 'operator', 'unit', 'other'],
+    p_kinds_none => true
+  ) ->> 'total')::integer,
   4,
-  'selecting every kind keeps symbols without a kind'
+  'selecting every kind plus the unassigned option is unfiltered'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_kinds_none => true
+  ) ->> 'total')::integer,
+  1,
+  'the unassigned kind option finds symbols without a kind'
 );
 select is(
   (public.search_workspace_symbols('01000000-0000-0000-0000-000000000001', p_sections => array['A'])
     -> 'facets' -> 'kinds' ->> 'constant')::integer,
   1,
   'kind counters respect the selected section'
+);
+select is(
+  (public.search_workspace_symbols('01000000-0000-0000-0000-000000000001')
+    -> 'facets' -> 'unassigned' ->> 'sections')::integer,
+  1,
+  'unassigned section counter is returned'
+);
+select is(
+  (public.search_workspace_symbols('01000000-0000-0000-0000-000000000001')
+    -> 'facets' -> 'unassigned' ->> 'types')::integer,
+  1,
+  'unassigned kind counter is returned'
+);
+select is(
+  (public.search_workspace_symbols('01000000-0000-0000-0000-000000000001')
+    -> 'facets' -> 'unassigned' ->> 'tags')::integer,
+  1,
+  'untagged symbol counter is returned'
 );
 select is(
   (public.search_workspace_symbols('01000000-0000-0000-0000-000000000001', p_tags => array['one', 'two']) ->> 'total')::integer,
@@ -71,10 +123,37 @@ select is(
   (public.search_workspace_symbols(
     '01000000-0000-0000-0000-000000000001',
     p_tags => array['one', 'two'],
+    p_tags_none => true
+  ) ->> 'total')::integer,
+  4,
+  'the unassigned tag option adds untagged symbols'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_tags => array['one', 'two'],
     p_tags_all => true
   ) ->> 'total')::integer,
   1,
   'tags can require every selected tag'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_tags => array['one', 'two'],
+    p_tags_all => true,
+    p_tags_none => true
+  ) ->> 'total')::integer,
+  0,
+  'untagged and tagged conditions cannot match together in all-tags mode'
+);
+select is(
+  (public.search_workspace_symbols(
+    '01000000-0000-0000-0000-000000000001',
+    p_tags_none => true
+  ) ->> 'total')::integer,
+  1,
+  'the unassigned tag option finds untagged symbols'
 );
 
 select * from finish();

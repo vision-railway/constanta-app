@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  FILTER_UNASSIGNED,
   SYMBOL_PAGE_SIZE,
   type SymbolFilters,
   TAG_MATCH_MODE,
@@ -29,6 +30,11 @@ export type SymbolFacets = {
   sections: Record<string, { color: string | null; count: number }>;
   kinds: Record<string, number>;
   tags: Record<string, number>;
+  unassigned: {
+    sections: number;
+    types: number;
+    tags: number;
+  };
 };
 
 export type SymbolFacetTotals = {
@@ -48,18 +54,31 @@ export type SymbolSearchPage = {
 
 type RawItem = BrowserSymbol & { collection_ids: string[] };
 
+function splitUnassigned(values: string[]) {
+  return {
+    values: values.filter((value) => value !== FILTER_UNASSIGNED),
+    unassigned: values.includes(FILTER_UNASSIGNED),
+  };
+}
+
 export async function searchWorkspaceSymbols(
   supabase: SupabaseClient<Database>,
   workspaceId: string,
   filters: SymbolFilters,
   offset: number,
 ): Promise<SymbolSearchPage> {
+  const sections = splitUnassigned(filters.sections);
+  const types = splitUnassigned(filters.types);
+  const tags = splitUnassigned(filters.tags);
   const { data, error } = await supabase.rpc("search_workspace_symbols", {
     p_workspace_id: workspaceId,
     p_q: filters.q,
-    p_sections: filters.sections.length > 0 ? filters.sections : undefined,
-    p_kinds: filters.types.length > 0 ? filters.types : undefined,
-    p_tags: filters.tags.length > 0 ? filters.tags : undefined,
+    p_sections: sections.values.length > 0 ? sections.values : undefined,
+    p_sections_none: sections.unassigned,
+    p_kinds: types.values.length > 0 ? types.values : undefined,
+    p_kinds_none: types.unassigned,
+    p_tags: tags.values.length > 0 ? tags.values : undefined,
+    p_tags_none: tags.unassigned,
     p_tags_all: TAG_MATCH_MODE === "all",
     p_sort: filters.sort,
     p_dir: filters.direction,
@@ -93,6 +112,11 @@ export async function searchWorkspaceSymbols(
       sections: result.facets?.sections ?? {},
       kinds: result.facets?.kinds ?? {},
       tags: result.facets?.tags ?? {},
+      unassigned: {
+        sections: result.facets?.unassigned?.sections ?? 0,
+        types: result.facets?.unassigned?.types ?? 0,
+        tags: result.facets?.unassigned?.tags ?? 0,
+      },
     },
     facetTotals: {
       sections: result.facetTotals?.sections ?? 0,
