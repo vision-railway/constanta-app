@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { removeSymbolFromCollection } from "@/app/actions/collections";
 import { Dialog } from "@/components/dialog";
+import { FitLatex } from "@/components/fit-latex";
 import { TrashIcon } from "@/components/icons";
-import { Latex } from "@/components/math";
 import {
   SymbolDetail,
   type SymbolDetailSymbol,
@@ -77,8 +77,8 @@ export function CollectionSymbolList({
               onClick={() => setDialog({ mode: "view", id: symbol.id })}
               className="flex min-w-0 flex-1 items-center gap-3 text-left"
             >
-              <span className="flex w-20 shrink-0 items-center justify-center overflow-x-auto">
-                <Latex latex={symbol.latex} />
+              <span className="block w-32 shrink-0 sm:w-48">
+                <FitLatex latex={symbol.latex} frameClassName="h-20 w-full" />
               </span>
               <span className="min-w-0">
                 <span className="block font-medium">{symbol.name}</span>

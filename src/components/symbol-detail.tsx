@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { CopyButton } from "@/components/copy-button";
+import { FitLatex } from "@/components/fit-latex";
 import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
-import { Latex } from "@/components/math";
 import { SymbolDeleteButton } from "@/components/symbol-delete-button";
 import type { CollectionOption } from "@/lib/collections";
 import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
@@ -79,13 +79,12 @@ export function SymbolDetail({
   return (
     <article className="space-y-6">
       <header className="flex flex-col items-center gap-4 text-center">
-        <div className="flex w-full min-w-0 items-center justify-center overflow-x-auto py-2">
-          <Latex
-            latex={symbol.latex}
-            display
-            className="text-2xl [&_.katex-display]:m-0"
-          />
-        </div>
+        <FitLatex
+          latex={symbol.latex}
+          display
+          className="text-2xl [&_.katex-display]:m-0"
+          frameClassName="h-44 w-full"
+        />
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold">{symbol.name}</h1>
           {details.length > 0 && (

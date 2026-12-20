@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { Latex } from "@/components/math";
+import { FitLatex } from "@/components/fit-latex";
 import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
 
 type SymbolKind = (typeof symbolKinds)[number];
@@ -31,9 +31,11 @@ export function SymbolCard({
         onClick={onSelect}
         className="flex flex-1 flex-col gap-3 p-4 pr-24 text-left"
       >
-        <div className="flex min-h-14 items-center justify-center overflow-x-auto">
-          <Latex latex={symbol.latex} className="text-xl" />
-        </div>
+        <FitLatex
+          latex={symbol.latex}
+          className="text-xl"
+          frameClassName="h-24 w-full"
+        />
         <div className="space-y-1">
           <p className="font-medium">{symbol.name}</p>
           <SymbolMeta symbol={symbol} />

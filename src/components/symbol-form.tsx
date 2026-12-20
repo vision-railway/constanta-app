@@ -15,8 +15,8 @@ import {
   updateSymbol,
 } from "@/app/actions/symbols";
 import { Dialog } from "@/components/dialog";
+import { FitLatex } from "@/components/fit-latex";
 import { Markdown } from "@/components/markdown";
-import { Latex } from "@/components/math";
 import { TagPicker } from "@/components/tag-picker";
 import { renderLatex } from "@/lib/katex";
 import { symbolKindLabels, symbolSchema } from "@/lib/validation/symbols";
@@ -180,19 +180,20 @@ export function SymbolForm({
           )}
           <div className="space-y-1.5 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-xs text-zinc-500">Предпросмотр</p>
-            <div className="flex min-h-14 items-center justify-center overflow-x-auto py-1 text-center">
-              {latexPreview ? (
-                <Latex
-                  latex={values.latex}
-                  display
-                  className="text-lg [&_.katex-display]:m-0"
-                />
-              ) : (
+            {latexPreview ? (
+              <FitLatex
+                latex={values.latex}
+                display
+                className="text-lg [&_.katex-display]:m-0"
+                frameClassName="h-36 w-full"
+              />
+            ) : (
+              <div className="flex h-36 items-center justify-center text-center">
                 <p className="text-sm text-zinc-500">
                   Введите LaTeX, чтобы увидеть предпросмотр.
                 </p>
-              )}
-            </div>
+              </div>
+            )}
             {latexPreview && "error" in latexPreview && (
               <p className="text-sm text-red-600">{latexPreview.error}</p>
             )}

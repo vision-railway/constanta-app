@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Latex } from "@/components/math";
+import { FitLatex } from "@/components/fit-latex";
 import {
   type CardSymbol,
   SymbolCard,
@@ -51,8 +51,12 @@ export function SymbolList<T extends SymbolListItem>({
               className="block w-full p-4 pr-24 text-left"
             >
               <div className="flex items-start gap-4">
-                <div className="flex w-24 shrink-0 items-center justify-center self-stretch overflow-x-auto py-1">
-                  <Latex latex={symbol.latex} className="text-lg" />
+                <div className="w-32 shrink-0 sm:w-48">
+                  <FitLatex
+                    latex={symbol.latex}
+                    className="text-lg"
+                    frameClassName="h-20 w-full"
+                  />
                 </div>
                 <div className="min-w-0 space-y-1">
                   <p className="font-medium">{symbol.name}</p>
@@ -60,7 +64,7 @@ export function SymbolList<T extends SymbolListItem>({
                 </div>
               </div>
             </button>
-            <SymbolLatexCode symbol={symbol} className="mx-4 mb-4 sm:ml-32" />
+            <SymbolLatexCode symbol={symbol} className="mx-4 mb-4 sm:ml-56" />
             {actions && (
               <div className="absolute right-3 top-3 flex items-center gap-1">
                 {actions}
