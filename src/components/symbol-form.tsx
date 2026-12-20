@@ -1,13 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { type FormEvent, useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  type FormEvent,
+  useActionState,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import { z } from "zod";
 import {
   createSymbol,
   type SymbolFormState,
   updateSymbol,
 } from "@/app/actions/symbols";
+import { Dialog } from "@/components/dialog";
 import { Markdown } from "@/components/markdown";
 import { Latex } from "@/components/math";
 import { TagPicker } from "@/components/tag-picker";
@@ -45,22 +52,31 @@ const inputClass =
 
 export function SymbolForm({
   workspaceId,
-  workspaceSlug,
   sections,
   availableTags,
   symbol,
+  onCancel,
+  onSuccess,
 }: {
   workspaceId: string;
-  workspaceSlug: string;
   sections: { id: string; name: string }[];
   availableTags: { id: string; name: string }[];
   symbol?: SymbolFormSymbol;
+  onCancel?: () => void;
+  onSuccess?: () => void;
 }) {
+  const router = useRouter();
   const action = symbol ? updateSymbol : createSymbol;
   const [state, formAction, pending] = useActionState<
     SymbolFormState,
     FormData
   >(action, undefined);
+
+  useEffect(() => {
+    if (!state?.success) return;
+    router.refresh();
+    onSuccess?.();
+  }, [state?.success, router, onSuccess]);
   const [values, setValues] = useState<Values>({
     name: symbol?.name ?? "",
     latex: symbol?.latex ?? "",
@@ -391,14 +407,55 @@ export function SymbolForm({
           >
             {pending ? "Подождите…" : symbol ? "Сохранить" : "Создать символ"}
           </button>
-          <Link
-            href={`/w/${workspaceSlug}`}
-            className="text-sm text-zinc-600 underline dark:text-zinc-400"
-          >
-            Отмена
-          </Link>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={pending}
+              className="text-sm text-zinc-600 underline disabled:opacity-50 dark:text-zinc-400"
+            >
+              Отмена
+            </button>
+          )}
         </div>
       </form>
     </div>
+  );
+}
+
+export function SymbolFormDialog({
+  title,
+  subtitle,
+  onClose,
+  onCancel = onClose,
+  ...formProps
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  onCancel?: () => void;
+} & Omit<Parameters<typeof SymbolForm>[0], "onCancel" | "onSuccess">) {
+  const titleId = useId();
+
+  return (
+    <Dialog
+      onClose={onClose}
+      labelledBy={titleId}
+      panelClassName="max-w-2xl pt-12"
+    >
+      <div className="space-y-6">
+        <div>
+          <h2 id={titleId} className="pr-8 text-xl font-semibold">
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {subtitle}
+            </p>
+          )}
+        </div>
+        <SymbolForm {...formProps} onCancel={onCancel} onSuccess={onClose} />
+      </div>
+    </Dialog>
   );
 }

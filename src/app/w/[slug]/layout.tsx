@@ -8,16 +8,12 @@ import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function WorkspaceLayout({
   children,
-  modal,
   params,
 }: LayoutProps<"/w/[slug]">) {
   return (
-    <>
-      <Suspense fallback={<PageLoading />}>
-        <WorkspaceShell params={params}>{children}</WorkspaceShell>
-      </Suspense>
-      {modal}
-    </>
+    <Suspense fallback={<PageLoading />}>
+      <WorkspaceShell params={params}>{children}</WorkspaceShell>
+    </Suspense>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useId, useState } from "react";
 import { deleteSymbol, type SymbolFormState } from "@/app/actions/symbols";
 import { Dialog } from "@/components/dialog";
 import { TrashIcon } from "@/components/icons";
@@ -10,18 +11,27 @@ export function SymbolDeleteButton({
   symbolId,
   symbolName,
   className = "",
+  onDeleted,
 }: {
   workspaceId: string;
   symbolId: string;
   symbolName: string;
   className?: string;
+  onDeleted?: () => void;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<
     SymbolFormState,
     FormData
   >(deleteSymbol, undefined);
   const titleId = useId();
+
+  useEffect(() => {
+    if (!state?.success) return;
+    router.refresh();
+    onDeleted?.();
+  }, [state?.success, router, onDeleted]);
 
   const closeIfIdle = () => {
     if (!pending) setOpen(false);

@@ -2,7 +2,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { uniqueSlug } from "@/lib/unique-slug";
 import {
@@ -27,6 +26,7 @@ export type SymbolFormState =
         tag_names?: string[];
       };
       message?: string;
+      success?: boolean;
     }
   | undefined;
 
@@ -189,7 +189,7 @@ export async function createSymbol(
     return { message: "Символ создан, но не удалось сохранить теги." };
   }
 
-  redirect(`/w/${workspace.slug}`);
+  return { success: true };
 }
 
 export async function updateSymbol(
@@ -247,7 +247,7 @@ export async function updateSymbol(
     return { message: "Символ сохранён, но не удалось сохранить теги." };
   }
 
-  redirect(`/w/${workspace.slug}`);
+  return { success: true };
 }
 
 export async function deleteSymbol(
@@ -279,5 +279,5 @@ export async function deleteSymbol(
   }
 
   revalidatePath(`/w/${workspace.slug}`, "layout");
-  redirect(`/w/${workspace.slug}`);
+  return { success: true };
 }

@@ -1,7 +1,6 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { Suspense } from "react";
-import { PlusIcon } from "@/components/icons";
+import { NewSymbolButton } from "@/components/new-symbol-button";
 import { SymbolBrowser } from "@/components/symbol-browser";
 import { getWorkspaceCollections } from "@/lib/collections";
 import { getWorkspaceContext } from "@/lib/workspaces";
@@ -29,11 +28,17 @@ async function WorkspaceContent({
   const { slug } = await params;
   const { supabase, workspace, canEdit } = await getWorkspaceContext(slug);
 
-  const [{ data: symbols }, collections, { data: links }] = await Promise.all([
+  const [
+    { data: symbols },
+    collections,
+    { data: links },
+    { data: sections },
+    { data: tags },
+  ] = await Promise.all([
     supabase
       .from("symbols")
       .select(
-        "id, latex, name, aliases, kind, value, unit, created_at, updated_at, sections(name, color), symbol_tags(tags(name))",
+        "id, latex, name, aliases, kind, value, unit, notes_md, section_id, created_at, updated_at, sections(name, color), symbol_tags(tags(name))",
       )
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null)
@@ -43,6 +48,17 @@ async function WorkspaceContent({
       .from("collection_symbols")
       .select("symbol_id, collection_id")
       .eq("workspace_id", workspace.id),
+    supabase
+      .from("sections")
+      .select("id, name")
+      .eq("workspace_id", workspace.id)
+      .order("position", { ascending: true })
+      .order("name", { ascending: true }),
+    supabase
+      .from("tags")
+      .select("id, name")
+      .eq("workspace_id", workspace.id)
+      .order("name", { ascending: true }),
   ]);
 
   const collectionIdsBySymbol: Record<string, string[]> = {};
@@ -60,6 +76,8 @@ async function WorkspaceContent({
     kind: symbol.kind,
     value: symbol.value,
     unit: symbol.unit,
+    notes_md: symbol.notes_md,
+    section_id: symbol.section_id,
     created_at: symbol.created_at,
     updated_at: symbol.updated_at,
     section: symbol.sections,
@@ -78,22 +96,22 @@ async function WorkspaceContent({
           </p>
         </div>
         {canEdit && (
-          <Link
-            href={`/w/${workspace.slug}/new-symbol`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          >
-            <PlusIcon />
-            Новый символ
-          </Link>
+          <NewSymbolButton
+            workspaceId={workspace.id}
+            sections={sections ?? []}
+            availableTags={tags ?? []}
+          />
         )}
       </div>
       <Suspense fallback={null}>
         <SymbolBrowser
-          workspaceSlug={workspace.slug}
+          workspaceId={workspace.id}
           canEdit={canEdit}
           symbols={rows}
           collections={collections}
           collectionIdsBySymbol={collectionIdsBySymbol}
+          sections={sections ?? []}
+          availableTags={tags ?? []}
         />
       </Suspense>
     </main>

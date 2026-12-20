@@ -43,35 +43,6 @@ export async function getPersonalWorkspace(
   return data;
 }
 
-export async function getPublicCollectionContext(
-  supabase: SupabaseClient<Database>,
-  workspaceSlug: string,
-  collectionSlug: string,
-) {
-  const { data: collection } = await supabase
-    .from("collections")
-    .select("id, name, slug, workspaces!inner(id, name, slug, deleted_at)")
-    .eq("slug", collectionSlug)
-    .eq("workspaces.slug", workspaceSlug)
-    .eq("visibility", "public")
-    .is("deleted_at", null)
-    .is("workspaces.deleted_at", null)
-    .maybeSingle();
-
-  if (!collection) return null;
-
-  return {
-    id: collection.id,
-    name: collection.name,
-    slug: collection.slug,
-    workspace: {
-      id: collection.workspaces.id,
-      name: collection.workspaces.name,
-      slug: collection.workspaces.slug,
-    },
-  };
-}
-
 export async function getPublicSymbolCopyState(
   supabase: SupabaseClient<Database>,
   userId: string | null,

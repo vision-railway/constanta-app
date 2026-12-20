@@ -46,7 +46,6 @@ async function PublicCollectionContent({
   const { workspace: workspaceSlug, collection: collectionSlug } = await params;
   const queryParams = await searchParams;
   const fromFavorites = queryParams.from === "favorites";
-  const fromQuery = fromFavorites ? "?from=favorites" : "";
   const initialView: SymbolViewMode =
     queryParams.view === "cards" ? "cards" : "list";
   const initialSort: SymbolSortField =
@@ -64,7 +63,7 @@ async function PublicCollectionContent({
   const { data: collection } = await supabase
     .from("collections")
     .select(
-      "id, name, slug, description, is_official, workspaces!inner(id, name, slug), collection_symbols(position, symbols(id, latex, name, kind, value, unit, created_at, updated_at, deleted_at, sections(name, color), symbol_tags(tags(name))))",
+      "id, name, slug, description, is_official, workspaces!inner(id, name, slug), collection_symbols(position, symbols(id, latex, name, aliases, kind, value, unit, notes_md, created_at, updated_at, deleted_at, sections(name, color), symbol_tags(tags(name))))",
     )
     .eq("slug", collectionSlug)
     .eq("workspaces.slug", workspaceSlug)
@@ -87,9 +86,11 @@ async function PublicCollectionContent({
           id: symbol.id,
           latex: symbol.latex,
           name: symbol.name,
+          aliases: symbol.aliases,
           kind: symbol.kind,
           value: symbol.value,
           unit: symbol.unit,
+          notes_md: symbol.notes_md,
           created_at: symbol.created_at,
           updated_at: symbol.updated_at,
           position: item.position,
@@ -220,9 +221,6 @@ async function PublicCollectionContent({
           </p>
         ) : (
           <PublicCollectionSymbols
-            workspaceSlug={workspaceSlug}
-            collectionSlug={collectionSlug}
-            fromQuery={fromQuery}
             symbols={rows.map((symbol): PublicCollectionSymbol => {
               const copy = copiesByOrigin.get(symbol.id);
               return {

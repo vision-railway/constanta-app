@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { Latex } from "@/components/math";
@@ -18,16 +17,20 @@ export type CardSymbol = {
 
 export function SymbolCard({
   symbol,
-  href,
+  onSelect,
   actions,
 }: {
   symbol: CardSymbol;
-  href: string;
+  onSelect: () => void;
   actions?: ReactNode;
 }) {
   return (
     <li className="relative flex flex-col rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
-      <Link href={href} className="flex flex-1 flex-col gap-3 p-4 pr-24">
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex flex-1 flex-col gap-3 p-4 pr-24 text-left"
+      >
         <div className="flex min-h-14 items-center justify-center overflow-x-auto">
           <Latex latex={symbol.latex} className="text-xl" />
         </div>
@@ -35,7 +38,7 @@ export function SymbolCard({
           <p className="font-medium">{symbol.name}</p>
           <SymbolMeta symbol={symbol} />
         </div>
-      </Link>
+      </button>
       <SymbolLatexCode symbol={symbol} className="mx-4 mb-4" />
       {actions && (
         <div className="absolute right-3 top-3 flex items-center gap-1">

@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
+import { Dialog } from "@/components/dialog";
+import { SymbolDetail } from "@/components/symbol-detail";
 import { SymbolList, type SymbolListItem } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
@@ -14,6 +16,8 @@ import {
 } from "@/lib/symbol-display";
 
 export type PublicCollectionSymbol = SymbolListItem & {
+  aliases: string[];
+  notes_md: string;
   created_at: string;
   updated_at: string;
   position: number;
@@ -29,9 +33,6 @@ const sortOptions: { value: SymbolSortField; label: string }[] = [
 ];
 
 export function PublicCollectionSymbols({
-  workspaceSlug,
-  collectionSlug,
-  fromQuery,
   symbols,
   canCopy,
   collections,
@@ -39,9 +40,6 @@ export function PublicCollectionSymbols({
   initialSort,
   initialDirection,
 }: {
-  workspaceSlug: string;
-  collectionSlug: string;
-  fromQuery: string;
   symbols: PublicCollectionSymbol[];
   canCopy: boolean;
   collections: CollectionOption[];
@@ -52,6 +50,10 @@ export function PublicCollectionSymbols({
   const [view, setView] = useState(initialView);
   const [sort, setSort] = useState(initialSort);
   const [direction, setDirection] = useState(initialDirection);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId
+    ? symbols.find((symbol) => symbol.id === selectedId)
+    : undefined;
   const sorted = useMemo(
     () => sortSymbols(symbols, sort, direction),
     [symbols, sort, direction],
@@ -81,53 +83,75 @@ export function PublicCollectionSymbols({
   }
 
   return (
-    <div className="space-y-4">
-      <SymbolToolbar
-        countLabel={
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Символов: {symbols.length}
-          </p>
-        }
-        sort={sort}
-        sortOptions={sortOptions}
-        direction={direction}
-        onSortChange={(nextSort) => {
-          const nextDirection = defaultSortDirection(nextSort);
-          setSort(nextSort);
-          setDirection(nextDirection);
-          syncQuery({ view, sort: nextSort, direction: nextDirection });
-        }}
-        onDirectionToggle={() => {
-          const nextDirection = direction === "asc" ? "desc" : "asc";
-          setDirection(nextDirection);
-          syncQuery({ view, sort, direction: nextDirection });
-        }}
-        view={view}
-        onViewChange={(nextView) => {
-          setView(nextView);
-          syncQuery({ view: nextView, sort, direction });
-        }}
-      />
-      <SymbolList
-        symbols={sorted}
-        view={view}
-        hrefFor={(symbol) =>
-          `/c/${workspaceSlug}/${collectionSlug}/symbols/${symbol.id}${fromQuery}`
-        }
-        renderActions={
-          canCopy
-            ? (symbol) => (
+    <>
+      <div className="space-y-4">
+        <SymbolToolbar
+          countLabel={
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Символов: {symbols.length}
+            </p>
+          }
+          sort={sort}
+          sortOptions={sortOptions}
+          direction={direction}
+          onSortChange={(nextSort) => {
+            const nextDirection = defaultSortDirection(nextSort);
+            setSort(nextSort);
+            setDirection(nextDirection);
+            syncQuery({ view, sort: nextSort, direction: nextDirection });
+          }}
+          onDirectionToggle={() => {
+            const nextDirection = direction === "asc" ? "desc" : "asc";
+            setDirection(nextDirection);
+            syncQuery({ view, sort, direction: nextDirection });
+          }}
+          view={view}
+          onViewChange={(nextView) => {
+            setView(nextView);
+            syncQuery({ view: nextView, sort, direction });
+          }}
+        />
+        <SymbolList
+          symbols={sorted}
+          view={view}
+          onSelect={(symbol) => setSelectedId(symbol.id)}
+          renderActions={
+            canCopy
+              ? (symbol) => (
+                  <CollectionPickerButton
+                    symbolId={symbol.id}
+                    mode="import"
+                    collections={collections}
+                    initialIds={symbol.initialCollectionIds}
+                    alreadyImported={symbol.alreadyImported}
+                  />
+                )
+              : undefined
+          }
+        />
+      </div>
+      {selected && (
+        <Dialog
+          onClose={() => setSelectedId(null)}
+          panelClassName="max-w-2xl pt-12"
+        >
+          <SymbolDetail
+            symbol={selected}
+            actions={
+              canCopy ? (
                 <CollectionPickerButton
-                  symbolId={symbol.id}
+                  symbolId={selected.id}
                   mode="import"
                   collections={collections}
-                  initialIds={symbol.initialCollectionIds}
-                  alreadyImported={symbol.alreadyImported}
+                  initialIds={selected.initialCollectionIds}
+                  alreadyImported={selected.alreadyImported}
+                  variant="button"
                 />
-              )
-            : undefined
-        }
-      />
-    </div>
+              ) : undefined
+            }
+          />
+        </Dialog>
+      )}
+    </>
   );
 }

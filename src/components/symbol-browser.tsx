@@ -1,10 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
+import { Dialog } from "@/components/dialog";
 import { PencilIcon } from "@/components/icons";
+import { SymbolDetail } from "@/components/symbol-detail";
+import {
+  SymbolFormDialog,
+  type SymbolFormSymbol,
+} from "@/components/symbol-form";
 import { SymbolList } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
@@ -30,11 +35,18 @@ export type BrowserSymbol = {
   kind: SymbolKind | null;
   value: string | null;
   unit: string | null;
+  notes_md: string;
+  section_id: string | null;
   created_at: string;
   updated_at: string;
   section: { name: string; color: string | null } | null;
   tags: string[];
 };
+
+type SymbolDialog =
+  | { mode: "view"; id: string }
+  | { mode: "edit"; id: string; backToView: boolean }
+  | null;
 
 type Filters = {
   q: string;
@@ -135,23 +147,28 @@ function isGroupAll(selection: GroupSelection, options: readonly string[]) {
 }
 
 export function SymbolBrowser({
-  workspaceSlug,
+  workspaceId,
   canEdit,
   symbols,
   collections,
   collectionIdsBySymbol,
+  sections: availableSections,
+  availableTags,
 }: {
-  workspaceSlug: string;
+  workspaceId: string;
   canEdit: boolean;
   symbols: BrowserSymbol[];
   collections: CollectionOption[];
   collectionIdsBySymbol: Record<string, string[]>;
+  sections: { id: string; name: string }[];
+  availableTags: { id: string; name: string }[];
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [filters, setFilters] = useState<Filters>(() =>
     parseFilters(searchParams),
   );
+  const [dialog, setDialog] = useState<SymbolDialog>(null);
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
 
@@ -515,122 +532,186 @@ export function SymbolBrowser({
     );
   }
 
+  const selectedSymbol =
+    dialog && "id" in dialog
+      ? symbols.find((symbol) => symbol.id === dialog.id)
+      : undefined;
+  const editSymbol: SymbolFormSymbol | undefined =
+    dialog?.mode === "edit" && selectedSymbol
+      ? {
+          id: selectedSymbol.id,
+          name: selectedSymbol.name,
+          latex: selectedSymbol.latex,
+          kind: selectedSymbol.kind ?? "",
+          value: selectedSymbol.value ?? "",
+          unit: selectedSymbol.unit ?? "",
+          notes_md: selectedSymbol.notes_md,
+          section_id: selectedSymbol.section_id ?? "",
+          aliases: selectedSymbol.aliases.join(", "),
+          tagNames: selectedSymbol.tags,
+        }
+      : undefined;
+
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <aside className="lg:sticky lg:top-6 lg:w-56 lg:shrink-0">
-        <details className="group rounded-lg border border-zinc-200 lg:hidden dark:border-zinc-800">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium">
-            <span>
-              Фильтры
-              {activeFilterCount > 0 && (
-                <span className="ml-2 rounded-full bg-zinc-900 px-1.5 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900">
-                  {activeFilterCount}
-                </span>
-              )}
-            </span>
-            <span
-              aria-hidden="true"
-              className="text-zinc-500 transition-transform group-open:rotate-180"
-            >
-              ▾
-            </span>
-          </summary>
-          <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-            {renderFilterPanel("symbol-search-mobile")}
-          </div>
-        </details>
-        <div className="hidden rounded-lg border border-zinc-200 p-3 lg:block dark:border-zinc-800">
-          {renderFilterPanel("symbol-search-desktop")}
-        </div>
-      </aside>
-
-      <div className="min-w-0 flex-1 space-y-4">
-        <SymbolToolbar
-          countLabel={
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              Найдено: {visible.length}
-            </p>
-          }
-          sort={filters.sort}
-          sortOptions={sortOptions}
-          direction={filters.direction}
-          onSortChange={(sort) =>
-            setFilters((prev) => ({
-              ...prev,
-              sort: sort as SortOption,
-              direction: defaultSortDirection(sort),
-            }))
-          }
-          onDirectionToggle={() =>
-            setFilters((prev) => ({
-              ...prev,
-              direction: prev.direction === "asc" ? "desc" : "asc",
-            }))
-          }
-          view={filters.view}
-          onViewChange={(view) => setFilters((prev) => ({ ...prev, view }))}
-        />
-
-        {activeChips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {activeChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={chip.clear}
-                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+    <>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <aside className="lg:sticky lg:top-6 lg:w-56 lg:shrink-0">
+          <details className="group rounded-lg border border-zinc-200 lg:hidden dark:border-zinc-800">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium">
+              <span>
+                Фильтры
+                {activeFilterCount > 0 && (
+                  <span className="ml-2 rounded-full bg-zinc-900 px-1.5 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </span>
+              <span
+                aria-hidden="true"
+                className="text-zinc-500 transition-transform group-open:rotate-180"
               >
-                <span>{chip.label}</span>
-                <span aria-hidden="true">×</span>
-                <span className="sr-only">Убрать фильтр</span>
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="text-xs text-zinc-600 underline dark:text-zinc-400"
-            >
-              Сбросить всё
-            </button>
+                ▾
+              </span>
+            </summary>
+            <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+              {renderFilterPanel("symbol-search-mobile")}
+            </div>
+          </details>
+          <div className="hidden rounded-lg border border-zinc-200 p-3 lg:block dark:border-zinc-800">
+            {renderFilterPanel("symbol-search-desktop")}
           </div>
-        )}
+        </aside>
 
-        {visible.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {hasEmptyGroup
-              ? "Выберите хотя бы один вариант в фильтрах или нажмите «Все»."
-              : hasFilters
-                ? "Ничего не найдено."
-                : "Пока нет символов."}
-          </p>
-        ) : (
-          <SymbolList
-            symbols={visible}
-            view={filters.view}
-            hrefFor={(symbol) => `/w/${workspaceSlug}/symbols/${symbol.id}`}
-            renderActions={
-              canEdit
-                ? (symbol) => (
-                    <>
-                      <CollectionPickerButton
-                        symbolId={symbol.id}
-                        mode="own"
-                        collections={collections}
-                        initialIds={collectionIdsBySymbol[symbol.id] ?? []}
-                      />
-                      <EditLink
-                        slug={workspaceSlug}
-                        id={symbol.id}
-                        name={symbol.name}
-                      />
-                    </>
-                  )
-                : undefined
+        <div className="min-w-0 flex-1 space-y-4">
+          <SymbolToolbar
+            countLabel={
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                Найдено: {visible.length}
+              </p>
             }
+            sort={filters.sort}
+            sortOptions={sortOptions}
+            direction={filters.direction}
+            onSortChange={(sort) =>
+              setFilters((prev) => ({
+                ...prev,
+                sort: sort as SortOption,
+                direction: defaultSortDirection(sort),
+              }))
+            }
+            onDirectionToggle={() =>
+              setFilters((prev) => ({
+                ...prev,
+                direction: prev.direction === "asc" ? "desc" : "asc",
+              }))
+            }
+            view={filters.view}
+            onViewChange={(view) => setFilters((prev) => ({ ...prev, view }))}
           />
-        )}
+
+          {activeChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.clear}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                >
+                  <span>{chip.label}</span>
+                  <span aria-hidden="true">×</span>
+                  <span className="sr-only">Убрать фильтр</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs text-zinc-600 underline dark:text-zinc-400"
+              >
+                Сбросить всё
+              </button>
+            </div>
+          )}
+
+          {visible.length === 0 ? (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {hasEmptyGroup
+                ? "Выберите хотя бы один вариант в фильтрах или нажмите «Все»."
+                : hasFilters
+                  ? "Ничего не найдено."
+                  : "Пока нет символов."}
+            </p>
+          ) : (
+            <SymbolList
+              symbols={visible}
+              view={filters.view}
+              onSelect={(symbol) => setDialog({ mode: "view", id: symbol.id })}
+              renderActions={
+                canEdit
+                  ? (symbol) => (
+                      <>
+                        <CollectionPickerButton
+                          symbolId={symbol.id}
+                          mode="own"
+                          collections={collections}
+                          initialIds={collectionIdsBySymbol[symbol.id] ?? []}
+                        />
+                        <EditButton
+                          name={symbol.name}
+                          onEdit={() =>
+                            setDialog({
+                              mode: "edit",
+                              id: symbol.id,
+                              backToView: false,
+                            })
+                          }
+                        />
+                      </>
+                    )
+                  : undefined
+              }
+            />
+          )}
+        </div>
       </div>
-    </div>
+      {dialog?.mode === "view" && selectedSymbol && (
+        <Dialog
+          onClose={() => setDialog(null)}
+          panelClassName="max-w-2xl pt-12"
+        >
+          <SymbolDetail
+            symbol={selectedSymbol}
+            workspaceId={workspaceId}
+            canEdit={canEdit}
+            collections={collections}
+            collectionIds={collectionIdsBySymbol[selectedSymbol.id] ?? []}
+            onEdit={() =>
+              setDialog({
+                mode: "edit",
+                id: selectedSymbol.id,
+                backToView: true,
+              })
+            }
+            onDeleted={() => setDialog(null)}
+          />
+        </Dialog>
+      )}
+      {dialog?.mode === "edit" && editSymbol && (
+        <SymbolFormDialog
+          title="Редактирование символа"
+          subtitle={editSymbol.name}
+          workspaceId={workspaceId}
+          sections={availableSections}
+          availableTags={availableTags}
+          symbol={editSymbol}
+          onClose={() =>
+            setDialog(
+              dialog.backToView ? { mode: "view", id: dialog.id } : null,
+            )
+          }
+        />
+      )}
+    </>
   );
 }
 
@@ -681,23 +762,16 @@ function FilterCheckboxRow({
   );
 }
 
-function EditLink({
-  slug,
-  id,
-  name,
-}: {
-  slug: string;
-  id: string;
-  name: string;
-}) {
+function EditButton({ name, onEdit }: { name: string; onEdit: () => void }) {
   return (
-    <Link
-      href={`/w/${slug}/symbols/${id}/edit`}
+    <button
+      type="button"
+      onClick={onEdit}
       aria-label={`Редактировать: ${name}`}
       title="Редактировать"
       className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
       <PencilIcon />
-    </Link>
+    </button>
   );
 }

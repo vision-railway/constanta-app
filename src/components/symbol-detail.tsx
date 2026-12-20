@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { CopyButton } from "@/components/copy-button";
@@ -6,53 +5,73 @@ import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { Latex } from "@/components/math";
 import { SymbolDeleteButton } from "@/components/symbol-delete-button";
-import type { SymbolDetailData } from "@/lib/symbols";
-import { symbolKindLabels } from "@/lib/validation/symbols";
+import type { CollectionOption } from "@/lib/collections";
+import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
+
+export type SymbolDetailSymbol = {
+  id: string;
+  latex: string;
+  name: string;
+  aliases: string[];
+  kind: (typeof symbolKinds)[number] | null;
+  value: string | null;
+  unit: string | null;
+  notes_md: string;
+  section: { name: string; color: string | null } | null;
+  tags: string[];
+};
 
 export function SymbolDetail({
   symbol,
   workspaceId,
-  workspaceSlug,
   canEdit = false,
   actions,
+  collections = [],
+  collectionIds = [],
+  onEdit,
+  onDeleted,
 }: {
-  symbol: SymbolDetailData;
+  symbol: SymbolDetailSymbol;
   workspaceId?: string;
-  workspaceSlug?: string;
   canEdit?: boolean;
   actions?: ReactNode;
+  collections?: CollectionOption[];
+  collectionIds?: string[];
+  onEdit?: () => void;
+  onDeleted?: () => void;
 }) {
-  const tags = symbol.symbol_tags
-    .map((item) => item.tags)
-    .filter((tag) => tag !== null);
   const details = [
-    symbol.sections?.name,
+    symbol.section?.name,
     symbol.kind ? symbolKindLabels[symbol.kind] : null,
   ].filter(Boolean);
   const footer =
     actions ??
-    (canEdit && workspaceId && workspaceSlug ? (
+    (canEdit && workspaceId ? (
       <>
         <CollectionPickerButton
           symbolId={symbol.id}
           mode="own"
-          collections={symbol.collections}
-          initialIds={symbol.collection_ids}
+          collections={collections}
+          initialIds={collectionIds}
           variant="button"
         />
-        <Link
-          href={`/w/${workspaceSlug}/symbols/${symbol.id}/edit`}
-          aria-label={`Редактировать: ${symbol.name}`}
-          title="Редактировать"
-          className="inline-flex size-9 items-center justify-center rounded-md bg-zinc-900 text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          <PencilIcon />
-        </Link>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Редактировать: ${symbol.name}`}
+            title="Редактировать"
+            className="inline-flex size-9 items-center justify-center rounded-md bg-zinc-900 text-white transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          >
+            <PencilIcon />
+          </button>
+        )}
         <SymbolDeleteButton
           workspaceId={workspaceId}
           symbolId={symbol.id}
           symbolName={symbol.name}
           className="ml-auto"
+          onDeleted={onDeleted}
         />
       </>
     ) : null);
@@ -71,15 +90,15 @@ export function SymbolDetail({
           <h1 className="text-2xl font-semibold">{symbol.name}</h1>
           {details.length > 0 && (
             <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-              {symbol.sections && (
+              {symbol.section && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                  {symbol.sections.color && (
+                  {symbol.section.color && (
                     <span
                       className="size-2 rounded-full"
-                      style={{ backgroundColor: symbol.sections.color }}
+                      style={{ backgroundColor: symbol.section.color }}
                     />
                   )}
-                  {symbol.sections.name}
+                  {symbol.section.name}
                 </span>
               )}
               {symbol.kind && <span>{symbolKindLabels[symbol.kind]}</span>}
@@ -138,14 +157,14 @@ export function SymbolDetail({
         </section>
       )}
 
-      {tags.length > 0 && (
+      {symbol.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
+          {symbol.tags.map((tag) => (
             <span
-              key={tag.name}
+              key={tag}
               className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
             >
-              {tag.name}
+              {tag}
             </span>
           ))}
         </div>

@@ -2,13 +2,13 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import {
-  forkCollection,
-  removeSymbolFromCollection,
-} from "@/app/actions/collections";
+import { forkCollection } from "@/app/actions/collections";
 import { CollectionActions } from "@/components/collection-form";
-import { TrashIcon } from "@/components/icons";
-import { Latex } from "@/components/math";
+import {
+  CollectionSymbolList,
+  type CollectionSymbolRow,
+} from "@/components/collection-symbol-list";
+import { getWorkspaceCollections } from "@/lib/collections";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function CollectionPage({
@@ -37,38 +37,85 @@ async function CollectionContent({
   const { supabase, userId, workspace, canEdit } =
     await getWorkspaceContext(slug);
 
-  const [{ data: collection }, { data: items }, { data: workspaces }] =
-    await Promise.all([
-      supabase
-        .from("collections")
-        .select("id, name, slug, description, visibility")
-        .eq("id", id)
-        .eq("workspace_id", workspace.id)
-        .is("deleted_at", null)
-        .maybeSingle(),
-      supabase
-        .from("collection_symbols")
-        .select(
-          "symbol_id, position, symbols(id, latex, name, deleted_at, sections(name, color))",
-        )
-        .eq("collection_id", id)
-        .eq("workspace_id", workspace.id)
-        .order("position", { ascending: true }),
-      supabase
-        .from("workspaces")
-        .select("id, name, slug, workspace_members!inner(user_id, role)")
-        .eq("workspace_members.user_id", userId)
-        .eq("is_official", false)
-        .is("deleted_at", null),
-    ]);
+  const [
+    { data: collection },
+    { data: items },
+    { data: workspaces },
+    collections,
+    { data: links },
+    { data: sections },
+    { data: tags },
+  ] = await Promise.all([
+    supabase
+      .from("collections")
+      .select("id, name, slug, description, visibility")
+      .eq("id", id)
+      .eq("workspace_id", workspace.id)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    supabase
+      .from("collection_symbols")
+      .select(
+        "symbol_id, position, symbols(id, latex, name, aliases, kind, value, unit, notes_md, section_id, deleted_at, sections(name, color), symbol_tags(tags(name)))",
+      )
+      .eq("collection_id", id)
+      .eq("workspace_id", workspace.id)
+      .order("position", { ascending: true }),
+    supabase
+      .from("workspaces")
+      .select("id, name, slug, workspace_members!inner(user_id, role)")
+      .eq("workspace_members.user_id", userId)
+      .eq("is_official", false)
+      .is("deleted_at", null),
+    getWorkspaceCollections(supabase, workspace.id),
+    supabase
+      .from("collection_symbols")
+      .select("symbol_id, collection_id")
+      .eq("workspace_id", workspace.id),
+    supabase
+      .from("sections")
+      .select("id, name")
+      .eq("workspace_id", workspace.id)
+      .order("position", { ascending: true })
+      .order("name", { ascending: true }),
+    supabase
+      .from("tags")
+      .select("id, name")
+      .eq("workspace_id", workspace.id)
+      .order("name", { ascending: true }),
+  ]);
 
   if (!collection) {
     notFound();
   }
 
-  const rows = (items ?? []).filter(
-    (item) => item.symbols && !item.symbols.deleted_at,
-  );
+  const rows: CollectionSymbolRow[] = (items ?? []).flatMap((item) => {
+    const symbol = item.symbols;
+    if (!symbol || symbol.deleted_at) return [];
+    return [
+      {
+        id: symbol.id,
+        latex: symbol.latex,
+        name: symbol.name,
+        aliases: symbol.aliases,
+        kind: symbol.kind,
+        value: symbol.value,
+        unit: symbol.unit,
+        notes_md: symbol.notes_md,
+        section_id: symbol.section_id,
+        section: symbol.sections,
+        tags: symbol.symbol_tags
+          .map((tag) => tag.tags?.name)
+          .filter((name): name is string => Boolean(name)),
+      },
+    ];
+  });
+  const collectionIdsBySymbol: Record<string, string[]> = {};
+  for (const link of links ?? []) {
+    const ids = collectionIdsBySymbol[link.symbol_id] ?? [];
+    ids.push(link.collection_id);
+    collectionIdsBySymbol[link.symbol_id] = ids;
+  }
   const forkTargets = (workspaces ?? []).filter(
     (target) =>
       target.id !== workspace.id &&
@@ -80,7 +127,7 @@ async function CollectionContent({
   );
 
   return (
-    <main className="flex w-full max-w-3xl flex-col gap-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <Link
@@ -125,58 +172,16 @@ async function CollectionContent({
       <section className="space-y-2">
         <h2 className="text-lg font-medium">Символы</h2>
         {rows.length > 0 ? (
-          <ul className="space-y-2">
-            {rows.map((item) => {
-              const symbol = item.symbols;
-              if (!symbol) return null;
-              return (
-                <li
-                  key={item.symbol_id}
-                  className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
-                >
-                  <Link
-                    href={`/w/${workspace.slug}/symbols/${symbol.id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3"
-                  >
-                    <span className="flex w-20 shrink-0 items-center justify-center overflow-x-auto">
-                      <Latex latex={symbol.latex} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-medium">{symbol.name}</span>
-                      {symbol.sections && (
-                        <span className="block text-sm text-zinc-600 dark:text-zinc-400">
-                          {symbol.sections.name}
-                        </span>
-                      )}
-                    </span>
-                  </Link>
-                  {canEdit && (
-                    <form action={removeSymbolFromCollection}>
-                      <input
-                        type="hidden"
-                        name="workspace_id"
-                        value={workspace.id}
-                      />
-                      <input
-                        type="hidden"
-                        name="collection_id"
-                        value={collection.id}
-                      />
-                      <input type="hidden" name="symbol_id" value={symbol.id} />
-                      <button
-                        type="submit"
-                        aria-label={`Убрать ${symbol.name} из коллекции`}
-                        title="Убрать из коллекции"
-                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                      >
-                        <TrashIcon />
-                      </button>
-                    </form>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <CollectionSymbolList
+            workspaceId={workspace.id}
+            collectionId={collection.id}
+            canEdit={canEdit}
+            symbols={rows}
+            collections={collections}
+            collectionIdsBySymbol={collectionIdsBySymbol}
+            sections={sections ?? []}
+            availableTags={tags ?? []}
+          />
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             В коллекции пока нет символов.
