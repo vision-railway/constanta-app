@@ -105,7 +105,6 @@ export async function updateWorkspaceSettings(
 
   const context = await getManageableContext(
     getString(formData, "workspace_id"),
-    { allowPersonal: true },
   );
   if ("error" in context) return { error: context.error };
 
@@ -115,12 +114,7 @@ export async function updateWorkspaceSettings(
     .update({
       name: parsed.data.name,
       description: parsed.data.description,
-      ...(workspace.is_personal
-        ? {}
-        : {
-            editors_can_publish:
-              getString(formData, "editors_can_publish") === "on",
-          }),
+      editors_can_publish: getString(formData, "editors_can_publish") === "on",
     })
     .eq("id", workspace.id);
 
@@ -327,6 +321,29 @@ export async function removeMember(
 
   revalidatePath(`/w/${workspace.slug}`, "layout");
   redirect(`/w/${workspace.slug}/settings`);
+}
+
+export async function deleteWorkspace(
+  _prev: WorkspaceActionState,
+  formData: FormData,
+): Promise<WorkspaceActionState> {
+  const context = await getManageableContext(
+    getString(formData, "workspace_id"),
+  );
+  if ("error" in context) return { error: context.error };
+
+  const { supabase, workspace } = context;
+  if (getString(formData, "confirm_name").trim() !== workspace.slug) {
+    return { error: "Имя пространства введено неверно." };
+  }
+
+  const { error } = await supabase.rpc("delete_workspace", {
+    p_workspace_id: workspace.id,
+  });
+  if (error) return { error: "Не удалось удалить пространство." };
+
+  revalidatePath("/", "layout");
+  redirect("/workspaces");
 }
 
 export async function leaveWorkspace(

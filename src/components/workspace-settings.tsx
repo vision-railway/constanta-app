@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState } from "react";
 import {
   cancelInvite,
+  deleteWorkspace,
   inviteMember,
   leaveWorkspace,
   removeMember,
@@ -11,6 +12,7 @@ import {
   updateWorkspaceSettings,
   type WorkspaceActionState,
 } from "@/app/actions/workspaces";
+import { Dialog } from "@/components/dialog";
 import { TrashIcon } from "@/components/icons";
 import {
   type MemberRole,
@@ -53,7 +55,6 @@ function ErrorText({ message }: { message?: string }) {
 
 function SettingsForm({
   workspace,
-  isPersonal,
 }: {
   workspace: {
     id: number;
@@ -61,7 +62,6 @@ function SettingsForm({
     description: string;
     editors_can_publish: boolean;
   };
-  isPersonal: boolean;
 }) {
   const [state, formAction, pending] = useActionState<
     WorkspaceActionState,
@@ -100,29 +100,27 @@ function SettingsForm({
           className={`${inputClass} w-full`}
         />
       </div>
-      {!isPersonal && (
-        <label
-          htmlFor={publishId}
-          className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
-        >
-          <input
-            id={publishId}
-            type="checkbox"
-            name="editors_can_publish"
-            defaultChecked={workspace.editors_can_publish}
-            className="mt-0.5 size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
-          />
-          <span>
-            <span className="block text-sm font-medium">
-              Редакторы могут публиковать коллекции
-            </span>
-            <span className="block text-xs text-zinc-500 dark:text-zinc-400">
-              Если снять галочку, публиковать и снимать с публикации сможет
-              только владелец.
-            </span>
+      <label
+        htmlFor={publishId}
+        className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
+      >
+        <input
+          id={publishId}
+          type="checkbox"
+          name="editors_can_publish"
+          defaultChecked={workspace.editors_can_publish}
+          className="mt-0.5 size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
+        />
+        <span>
+          <span className="block text-sm font-medium">
+            Редакторы могут публиковать коллекции
           </span>
-        </label>
-      )}
+          <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+            Если снять галочку, публиковать и снимать с публикации сможет только
+            владелец.
+          </span>
+        </span>
+      </label>
       <ErrorText message={state?.error} />
       {state?.success && (
         <p className="text-sm text-emerald-600">Настройки сохранены.</p>
@@ -414,35 +412,132 @@ function LeaveForm({
   );
 }
 
+function DeleteWorkspaceDialog({
+  workspace,
+  onClose,
+}: {
+  workspace: { id: number; name: string; slug: string };
+  onClose: () => void;
+}) {
+  const [state, formAction, pending] = useActionState<
+    WorkspaceActionState,
+    FormData
+  >(deleteWorkspace, undefined);
+  const [confirmation, setConfirmation] = useState("");
+  const titleId = useId();
+  const inputId = useId();
+
+  const closeIfIdle = () => {
+    if (!pending) onClose();
+  };
+
+  return (
+    <Dialog
+      onClose={closeIfIdle}
+      labelledBy={titleId}
+      panelClassName="max-w-md"
+    >
+      <form action={formAction} className="space-y-5">
+        <h2 id={titleId} className="pr-8 text-lg font-semibold">
+          Удалить пространство?
+        </h2>
+        <input type="hidden" name="workspace_id" value={workspace.id} />
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Пространство «{workspace.name}» и все его материалы, коллекции,
+          участники и приглашения будут удалены. Действие нельзя отменить.
+        </p>
+        <div className="space-y-1">
+          <label htmlFor={inputId} className="block text-sm font-medium">
+            Введите{" "}
+            <span className="font-mono font-semibold">{workspace.slug}</span>{" "}
+            для подтверждения
+          </label>
+          <input
+            id={inputId}
+            name="confirm_name"
+            value={confirmation}
+            onChange={(event) => setConfirmation(event.target.value)}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            className={`${inputClass} w-full`}
+          />
+        </div>
+        <ErrorText message={state?.error} />
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={closeIfIdle}
+            disabled={pending}
+            className={secondaryButtonClass}
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            disabled={pending || confirmation.trim() !== workspace.slug}
+            className="rounded-md bg-red-600 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+          >
+            {pending ? "Удаление…" : "Удалить пространство"}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function DeleteWorkspaceForm({
+  workspace,
+}: {
+  workspace: { id: number; name: string; slug: string };
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <section className="space-y-2 border-t border-red-200 pt-5 dark:border-red-900">
+      <h2 className="text-lg font-semibold">Удаление пространства</h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        Пространство и все его материалы будут удалены. Это действие нельзя
+        отменить.
+      </p>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-md border border-red-300 px-3.5 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/40"
+      >
+        Удалить пространство
+      </button>
+      {open && (
+        <DeleteWorkspaceDialog
+          workspace={workspace}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </section>
+  );
+}
+
 export function WorkspaceSettings({
   workspace,
   currentUserId,
   canManage,
-  isPersonal,
   members,
   invites,
 }: {
   workspace: {
     id: number;
     name: string;
+    slug: string;
     description: string;
     editors_can_publish: boolean;
   };
   currentUserId: string;
   canManage: boolean;
-  isPersonal: boolean;
   members: WorkspaceSettingsMember[];
   invites: WorkspaceSettingsInvite[];
 }) {
-  if (isPersonal) {
-    return (
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Настройки профиля</h2>
-        <SettingsForm workspace={workspace} isPersonal />
-      </section>
-    );
-  }
-
   const ownerCount = members.filter((member) => member.role === "owner").length;
   const isSoleOwner =
     canManage &&
@@ -497,12 +592,22 @@ export function WorkspaceSettings({
 
           <section className="space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
             <h2 className="text-lg font-semibold">Настройки пространства</h2>
-            <SettingsForm workspace={workspace} isPersonal={false} />
+            <SettingsForm workspace={workspace} />
           </section>
         </>
       )}
 
       <LeaveForm workspaceId={workspace.id} disabled={isSoleOwner} />
+
+      {canManage && (
+        <DeleteWorkspaceForm
+          workspace={{
+            id: workspace.id,
+            name: workspace.name,
+            slug: workspace.slug,
+          }}
+        />
+      )}
     </div>
   );
 }
