@@ -7,7 +7,8 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, key } = supabaseEnv();
 
-  const supabase = createServerClient<Database>(url, key, {
+  const supabase = createServerClient<Database, "app">(url, key, {
+    db: { schema: "app" },
     cookies: {
       getAll() {
         return request.cookies.getAll();

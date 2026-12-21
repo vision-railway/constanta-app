@@ -7,7 +7,8 @@ export async function createClient() {
   const { url, key } = supabaseEnv();
   const cookieStore = await cookies();
 
-  return createServerClient<Database>(url, key, {
+  return createServerClient<Database, "app">(url, key, {
+    db: { schema: "app" },
     cookies: {
       getAll() {
         return cookieStore.getAll();

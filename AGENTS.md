@@ -11,7 +11,7 @@
 - `pnpm biome check .` 
 - `pnpm tsc --noEmit`
 - `supabase start` / `supabase db reset` (local only)
-- `supabase gen types typescript --local > src/types/database.ts`
+- `supabase gen types typescript --local --schema app > src/types/database.ts`
 
 ## Rules
 - Do not add packages without asking.

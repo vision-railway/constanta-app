@@ -88,14 +88,14 @@ values
     now()
   );
 
-insert into public.workspace_members (workspace_id, user_id, role)
+insert into app.workspace_members (workspace_id, user_id, role)
 values (
   '00000000-0000-0000-0000-000000000001',
   'f0000000-0000-0000-0000-000000000033',
   'owner'
 );
 
-insert into public.collections (
+insert into app.collections (
   id, workspace_id, created_by, name, slug, description, visibility
 )
 values
@@ -146,7 +146,7 @@ values
   );
 
 -- Starter symbols for the official public collections.
-insert into public.symbols (
+insert into app.symbols (
   id, workspace_id, created_by, latex, name, aliases, kind, value, unit, notes_md
 )
 values
@@ -504,7 +504,7 @@ values
   )
 on conflict (id) do nothing;
 
-insert into public.collection_symbols (
+insert into app.collection_symbols (
   workspace_id, collection_id, symbol_id, position
 )
 values

@@ -20,15 +20,16 @@
 - `created_by` / `invited_by` / `user_id` ссылаются на `auth.users` с `on delete cascade` или `on delete set null` в зависимости от смысла.
 - `updated_at` обновляется триггером `private.set_updated_at()`.
 - Slug хранится в нижнем регистре по формату `^[a-z0-9]+(?:-[a-z0-9]+)*$`, генерируется на сервере. При переименовании сущности slug не меняется автоматически.
+- Таблицы, enum-типы и RPC приложения лежат в схеме `app`, она включена в `api.schemas`.
 - Служебные функции и helper-функции RLS лежат в схеме `private`. Она не включена в `api.schemas`, поэтому не экспонируется через PostgREST. Все `security definer` функции имеют `set search_path = ''`.
 
 ## Перечисления
 
-| Тип                            | Значения                                                     | Где используется                                   |
-| ------------------------------ | ------------------------------------------------------------ | -------------------------------------------------- |
-| `public.member_role`           | `owner`, `editor`, `viewer`                                  | `workspace_members.role`, `workspace_invites.role` |
-| `public.collection_visibility` | `private`, `public`                                          | `collections.visibility`                           |
-| `public.symbol_kind`           | `constant`, `variable`, `label`, `operator`, `unit`, `other` | `symbols.kind` (необязательное поле)               |
+| Тип                         | Значения                                                     | Где используется                                   |
+| --------------------------- | ------------------------------------------------------------ | -------------------------------------------------- |
+| `app.member_role`           | `owner`, `editor`, `viewer`                                  | `workspace_members.role`, `workspace_invites.role` |
+| `app.collection_visibility` | `private`, `public`                                          | `collections.visibility`                           |
+| `app.symbol_kind`           | `constant`, `variable`, `label`, `operator`, `unit`, `other` | `symbols.kind` (необязательное поле)               |
 
 ## Связи
 
@@ -99,7 +100,7 @@ symbols.origin_symbol_id ──> symbols (set null)
 | -------------- | ------------------------------------------------------- |
 | `workspace_id` | `uuid`, `on delete cascade`                             |
 | `user_id`      | `uuid`, ссылка на `auth.users(id)`, `on delete cascade` |
-| `role`         | `public.member_role not null default 'editor'`          |
+| `role`         | `app.member_role not null default 'editor'`             |
 | `created_at`   | `timestamptz not null`                                  |
 
 PK — `(workspace_id, user_id)`. Индекс по `user_id`. Триггер запрещает удалить или понизить последнего `owner` пространства. При удалении аккаунта, если пользователь — единственный owner общего пространства, удаление аккаунта блокируется: сначала нужно передать права или удалить пространство.
@@ -113,7 +114,7 @@ PK — `(workspace_id, user_id)`. Индекс по `user_id`. Триггер з
 | `id`           | `uuid pk`                                                         |
 | `workspace_id` | `uuid not null`, `on delete cascade`                              |
 | `email`        | `text not null`, нижний регистр, валидный формат, до 254 символов |
-| `role`         | `public.member_role not null default 'editor'`                    |
+| `role`         | `app.member_role not null default 'editor'`                       |
 | `token_hash`   | `text not null`, 32–200 символов; хранится хэш, не сырой токен    |
 | `expires_at`   | `timestamptz not null default now() + interval '7 days'`          |
 | `invited_by`   | `uuid default auth.uid()`, `on delete set null`                   |
@@ -166,7 +167,7 @@ PK — `(workspace_id, user_id)`. Индекс по `user_id`. Триггер з
 | `name`                                   | `text not null`, 1–200 символов                        |
 | `aliases`                                | `text[] not null default '{}'`, не более 20 элементов  |
 | `section_id`                             | `uuid`, может быть `null`                              |
-| `kind`                                   | `public.symbol_kind`, может быть `null`                |
+| `kind`                                   | `app.symbol_kind`, может быть `null`                   |
 | `value`                                  | `text`, до 200 символов                                |
 | `unit`                                   | `text`, до 100 символов                                |
 | `notes_md`                               | `text not null default ''`, до 50 000 символов         |
@@ -205,7 +206,7 @@ PK — `(symbol_id, tag_id)`. Два составных FK `(workspace_id, symbo
 | `name`                                   | `text not null`, 1–100 символов                           |
 | `slug`                                   | `text not null`, до 80 символов, формат slug              |
 | `description`                            | `text not null default ''`, до 2000 символов              |
-| `visibility`                             | `public.collection_visibility not null default 'private'` |
+| `visibility`                             | `app.collection_visibility not null default 'private'`    |
 | `is_official`                            | `boolean not null default false`                          |
 | `forked_from`                            | `uuid`, ссылка на `collections(id)`, `on delete set null` |
 | `published_by`                           | `uuid`, ссылка на `auth.users(id)`, `on delete set null`  |
@@ -324,7 +325,7 @@ Helper-функции для политик: `is_member`, `can_edit`, `can_manag
 
 ## RPC
 
-### `public.fork_collection(p_collection_id uuid, p_target_workspace_id uuid) returns uuid`
+### `app.fork_collection(p_collection_id uuid, p_target_workspace_id uuid) returns uuid`
 
 Копирует читаемую коллекцию в целевое пространство в одной транзакции. Доступна только `authenticated`.
 
@@ -336,14 +337,14 @@ Helper-функции для политик: `is_member`, `can_edit`, `can_manag
 - Новым символам копирует теги; `section_id`, `latex`, `name`, `aliases`, `kind`, `value`, `unit`, `notes_md`, `metadata` переносятся.
 - Возвращает `id` новой коллекции.
 
-### `public.search_workspace_symbols(...) returns jsonb`
+### `app.search_workspace_symbols(...) returns jsonb`
 
 Серверный поиск, фильтрация, сортировка и пагинация символов пространства (`workspace page`). Доступна только `authenticated`; выполняется с правами вызывающего, поэтому RLS ограничивает выборку доступными ему символами.
 
 - Параметры: `p_workspace_id`, `p_q` (поиск по `name`, `latex` и `aliases` без учёта регистра), `p_sections text[]`, `p_kinds text[]`, `p_tags text[]` (`null` — без фильтра, пустой массив — ничего не выбрано), `p_sort` (`updated`/`created`/`name`), `p_dir` (`asc`/`desc`), `p_limit` (1–100), `p_offset`.
 - Возвращает `{ items, total, allCount, facets }`: страницу символов с разделами, тегами и `collection_ids`, количество найденных, общее количество активных символов и счётчики для фильтров по разделам, типам и тегам.
 
-### `public.delete_workspace(p_workspace_id uuid) returns void`
+### `app.delete_workspace(p_workspace_id uuid) returns void`
 
 Мягко удаляет пространство (`deleted_at = now()`). Доступна только `authenticated`.
 
@@ -370,7 +371,7 @@ Helper-функции для политик: `is_member`, `can_edit`, `can_manag
 ```bash
 supabase start
 supabase db reset          # применить миграции и seed.sql
-supabase gen types typescript --local > src/types/database.ts
+supabase gen types typescript --local --schema app > src/types/database.ts
 supabase db advisors       # проверить безопасность и производительность
 ```
 

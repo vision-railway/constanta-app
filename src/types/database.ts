@@ -7,32 +7,7 @@ export type Json =
   | Json[];
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
-  public: {
+  app: {
     Tables: {
       collection_stars: {
         Row: {
@@ -115,7 +90,7 @@ export type Database = {
           published_by: string | null;
           slug: string;
           updated_at: string;
-          visibility: Database["public"]["Enums"]["collection_visibility"];
+          visibility: Database["app"]["Enums"]["collection_visibility"];
           workspace_id: string;
         };
         ComputedFields: never;
@@ -132,7 +107,7 @@ export type Database = {
           published_by?: string | null;
           slug: string;
           updated_at?: string;
-          visibility?: Database["public"]["Enums"]["collection_visibility"];
+          visibility?: Database["app"]["Enums"]["collection_visibility"];
           workspace_id: string;
         };
         Update: {
@@ -148,7 +123,7 @@ export type Database = {
           published_by?: string | null;
           slug?: string;
           updated_at?: string;
-          visibility?: Database["public"]["Enums"]["collection_visibility"];
+          visibility?: Database["app"]["Enums"]["collection_visibility"];
           workspace_id?: string;
         };
         Relationships: [
@@ -285,7 +260,7 @@ export type Database = {
           created_by: string | null;
           deleted_at: string | null;
           id: string;
-          kind: Database["public"]["Enums"]["symbol_kind"] | null;
+          kind: Database["app"]["Enums"]["symbol_kind"] | null;
           latex: string;
           metadata: NonNullable<Json>;
           name: string;
@@ -304,7 +279,7 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           id?: string;
-          kind?: Database["public"]["Enums"]["symbol_kind"] | null;
+          kind?: Database["app"]["Enums"]["symbol_kind"] | null;
           latex: string;
           metadata?: NonNullable<Json>;
           name: string;
@@ -322,7 +297,7 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           id?: string;
-          kind?: Database["public"]["Enums"]["symbol_kind"] | null;
+          kind?: Database["app"]["Enums"]["symbol_kind"] | null;
           latex?: string;
           metadata?: NonNullable<Json>;
           name?: string;
@@ -403,7 +378,7 @@ export type Database = {
           id: string;
           invited_by: string | null;
           invitee_id: string;
-          role: Database["public"]["Enums"]["member_role"];
+          role: Database["app"]["Enums"]["member_role"];
           workspace_id: string;
         };
         ComputedFields: never;
@@ -412,7 +387,7 @@ export type Database = {
           id?: string;
           invited_by?: string | null;
           invitee_id: string;
-          role?: Database["public"]["Enums"]["member_role"];
+          role?: Database["app"]["Enums"]["member_role"];
           workspace_id: string;
         };
         Update: {
@@ -420,7 +395,7 @@ export type Database = {
           id?: string;
           invited_by?: string | null;
           invitee_id?: string;
-          role?: Database["public"]["Enums"]["member_role"];
+          role?: Database["app"]["Enums"]["member_role"];
           workspace_id?: string;
         };
         Relationships: [
@@ -450,20 +425,20 @@ export type Database = {
       workspace_members: {
         Row: {
           created_at: string;
-          role: Database["public"]["Enums"]["member_role"];
+          role: Database["app"]["Enums"]["member_role"];
           user_id: string;
           workspace_id: string;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          role?: Database["public"]["Enums"]["member_role"];
+          role?: Database["app"]["Enums"]["member_role"];
           user_id: string;
           workspace_id: string;
         };
         Update: {
           created_at?: string;
-          role?: Database["public"]["Enums"]["member_role"];
+          role?: Database["app"]["Enums"]["member_role"];
           user_id?: string;
           workspace_id?: string;
         };
@@ -587,10 +562,7 @@ export type Database = {
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<
-  keyof Database,
-  "public"
->];
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "app">];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
@@ -706,10 +678,7 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
-  public: {
+  app: {
     Enums: {
       collection_visibility: ["private", "public"],
       member_role: ["owner", "editor", "viewer"],
