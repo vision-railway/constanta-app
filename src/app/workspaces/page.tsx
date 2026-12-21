@@ -9,6 +9,7 @@ import {
   type PendingInvite,
   WorkspaceInvites,
 } from "@/components/workspace-invites";
+import { WorkspaceRowActions } from "@/components/workspace-row-actions";
 import { getPersonalAccountMenu } from "@/lib/account-menu";
 import { getFavoriteCollections } from "@/lib/collections";
 import { type MemberRole, memberRoleLabels } from "@/lib/member-roles";
@@ -42,7 +43,7 @@ async function WorkspacesContent() {
       supabase
         .from("workspaces")
         .select(
-          "id, name, slug, is_official, workspace_members!inner(role, user_id)",
+          "id, name, slug, description, is_official, workspace_members!inner(role, user_id)",
         )
         .eq("workspace_members.user_id", userId)
         .eq("is_personal", false)
@@ -64,11 +65,31 @@ async function WorkspacesContent() {
     id: workspace.id,
     name: workspace.name,
     slug: workspace.slug,
+    description: workspace.description,
     is_official: workspace.is_official,
     role:
       workspace.workspace_members.find((member) => member.user_id === userId)
         ?.role ?? null,
   }));
+
+  const sharedWorkspaceIds = rows
+    .filter((workspace) => !workspace.is_official)
+    .map((workspace) => workspace.id);
+  const { data: ownerRows } =
+    sharedWorkspaceIds.length > 0
+      ? await supabase
+          .from("workspace_members")
+          .select("workspace_id, user_id")
+          .in("workspace_id", sharedWorkspaceIds)
+          .eq("role", "owner")
+      : { data: [] };
+  const ownerCounts = new Map<number, number>();
+  for (const owner of ownerRows ?? []) {
+    ownerCounts.set(
+      owner.workspace_id,
+      (ownerCounts.get(owner.workspace_id) ?? 0) + 1,
+    );
+  }
 
   const invites: PendingInvite[] = (inviteRows ?? [])
     .filter(
@@ -106,43 +127,67 @@ async function WorkspacesContent() {
         <WorkspaceCreateDialog />
         {rows.length > 0 ? (
           <ul className="space-y-3">
-            {rows.map((workspace) => (
-              <li key={workspace.id}>
-                <Link
-                  href={`/w/${workspace.slug}`}
+            {rows.map((workspace) => {
+              const isOwner = workspace.role === "owner";
+              const isLastOwner =
+                !workspace.is_official &&
+                isOwner &&
+                (ownerCounts.get(workspace.id) ?? 0) <= 1;
+              const canLeave = !workspace.is_official && !isLastOwner;
+
+              return (
+                <li
+                  key={workspace.id}
                   className="flex items-center gap-4 rounded-lg border border-zinc-200 p-4 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
-                      workspace.is_official
-                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                        : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                    }`}
+                  <Link
+                    href={`/w/${workspace.slug}`}
+                    className="flex min-w-0 flex-1 items-center gap-4"
                   >
-                    {initials(workspace.name)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-medium">{workspace.name}</p>
-                      {workspace.is_official && (
-                        <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                          официальное
-                        </span>
-                      )}
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
+                        workspace.is_official
+                          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                      }`}
+                    >
+                      {initials(workspace.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-medium">{workspace.name}</p>
+                        {workspace.is_official && (
+                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                            официальное
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                        /{workspace.slug}
+                      </p>
                     </div>
-                    <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                      /{workspace.slug}
-                    </p>
-                  </div>
+                  </Link>
                   {!workspace.is_official && workspace.role && (
                     <span className="shrink-0 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                       {memberRoleLabels[workspace.role]}
                     </span>
                   )}
-                </Link>
-              </li>
-            ))}
+                  {!workspace.is_official && workspace.role && (
+                    <WorkspaceRowActions
+                      workspace={{
+                        id: workspace.id,
+                        name: workspace.name,
+                        description: workspace.description,
+                      }}
+                      canEdit={isOwner}
+                      canLeave={canLeave}
+                      isLastOwner={isLastOwner}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
