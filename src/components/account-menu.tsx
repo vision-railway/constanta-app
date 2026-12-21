@@ -1,19 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions/auth";
 import {
   BookOpenIcon,
   BuildingIcon,
   FolderIcon,
-  LayersIcon,
   LogOutIcon,
   SigmaIcon,
   StarIcon,
-  TagIcon,
-  UsersIcon,
 } from "@/components/icons";
 import type { AccountMenuWorkspaceData } from "@/lib/account-menu";
 
@@ -125,11 +122,9 @@ export function AccountMenu({
   favoritesCount = 0,
 }: AccountMenuProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const search = searchParams.toString();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const location = `${pathname}?${search}`;
+  const location = pathname;
   const [lastLocation, setLastLocation] = useState(location);
 
   if (location !== lastLocation) {
@@ -159,16 +154,9 @@ export function AccountMenu({
 
   const close = () => setOpen(false);
   const base = workspace ? `/w/${workspace.slug}` : null;
-  const onList = base !== null && pathname === base;
-  const sectionParams = onList ? searchParams.getAll("section") : [];
+  const inWorkspace = pathname.startsWith("/w/");
   const favoritesActive = pathname === "/favorites";
   const publicCollectionsActive = pathname === "/collections";
-  const allActive = onList && sectionParams.length === 0;
-  const collectionsActive =
-    base !== null && pathname.startsWith(`${base}/collections`);
-  const sectionsActive = base !== null && pathname === `${base}/sections`;
-  const tagsActive = base !== null && pathname === `${base}/tags`;
-  const settingsActive = base !== null && pathname === `${base}/settings`;
 
   return (
     <div ref={menuRef} className="relative shrink-0">
@@ -202,7 +190,7 @@ export function AccountMenu({
 
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
 
-          {workspace && base && (
+          {workspace && base && !inWorkspace && (
             <>
               <div className="space-y-0.5">
                 <GroupTitle>
@@ -213,7 +201,7 @@ export function AccountMenu({
                   icon={<SigmaIcon />}
                   label="Все символы"
                   count={workspace.counts.symbols}
-                  active={allActive}
+                  active={pathname === base}
                   onNavigate={close}
                 />
                 <MenuLink
@@ -221,53 +209,10 @@ export function AccountMenu({
                   icon={<FolderIcon />}
                   label="Коллекции"
                   count={workspace.counts.collections}
-                  active={collectionsActive}
+                  active={pathname.startsWith(`${base}/collections`)}
                   onNavigate={close}
                 />
-                <MenuLink
-                  href="/favorites"
-                  icon={<StarIcon />}
-                  label="Избранное"
-                  count={favoritesCount}
-                  active={favoritesActive}
-                  onNavigate={close}
-                />
-                {!workspace.isPersonal &&
-                  !workspace.isOfficial &&
-                  workspace.isMember && (
-                    <MenuLink
-                      href={`${base}/settings`}
-                      icon={<UsersIcon />}
-                      label="Участники и настройки"
-                      active={settingsActive}
-                      onNavigate={close}
-                    />
-                  )}
               </div>
-
-              {workspace.canEdit && (
-                <>
-                  <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-
-                  <div className="space-y-0.5">
-                    <GroupTitle>Управление</GroupTitle>
-                    <MenuLink
-                      href={`${base}/sections`}
-                      icon={<LayersIcon />}
-                      label="Разделы"
-                      active={sectionsActive}
-                      onNavigate={close}
-                    />
-                    <MenuLink
-                      href={`${base}/tags`}
-                      icon={<TagIcon />}
-                      label="Теги"
-                      active={tagsActive}
-                      onNavigate={close}
-                    />
-                  </div>
-                </>
-              )}
 
               <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
             </>
@@ -289,23 +234,21 @@ export function AccountMenu({
               active={publicCollectionsActive}
               onNavigate={close}
             />
+            <MenuLink
+              href="/favorites"
+              icon={<StarIcon />}
+              label="Избранное"
+              count={favoritesCount}
+              active={favoritesActive}
+              onNavigate={close}
+            />
             {!workspace && (
-              <>
-                <MenuLink
-                  href="/favorites"
-                  icon={<StarIcon />}
-                  label="Избранное"
-                  count={favoritesCount}
-                  active={favoritesActive}
-                  onNavigate={close}
-                />
-                <MenuLink
-                  href="/"
-                  icon={<SigmaIcon />}
-                  label="Личный аккаунт"
-                  onNavigate={close}
-                />
-              </>
+              <MenuLink
+                href="/"
+                icon={<SigmaIcon />}
+                label="Личный аккаунт"
+                onNavigate={close}
+              />
             )}
           </div>
 

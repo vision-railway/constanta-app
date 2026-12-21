@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { type ReactNode, Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
+import { WorkspaceNav } from "@/components/workspace-nav";
 import {
   getFavoriteCollections,
   getPersonalWorkspace,
@@ -81,6 +82,14 @@ async function WorkspaceShell({
               },
             }}
           />
+        }
+      />
+
+      <WorkspaceNav
+        slug={workspace.slug}
+        canEdit={canEdit}
+        showSettings={
+          !workspace.is_personal && !workspace.is_official && isMember
         }
       />
 
