@@ -13,7 +13,7 @@ export async function getWorkspaceContext(slug: string) {
   const { data: workspace } = await supabase
     .from("workspaces")
     .select(
-      "id, name, slug, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
+      "id, name, slug, description, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
     )
     .eq("slug", slug)
     .is("deleted_at", null)

@@ -152,7 +152,6 @@ export type Database = {
           locale: string;
           theme: string;
           updated_at: string;
-          username: string;
         };
         ComputedFields: never;
         Insert: {
@@ -163,7 +162,6 @@ export type Database = {
           locale?: string;
           theme?: string;
           updated_at?: string;
-          username: string;
         };
         Update: {
           avatar_url?: string | null;
@@ -173,7 +171,6 @@ export type Database = {
           locale?: string;
           theme?: string;
           updated_at?: string;
-          username?: string;
         };
         Relationships: [];
       };
@@ -457,6 +454,7 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           deleted_at: string | null;
+          description: string;
           editors_can_publish: boolean;
           id: number;
           is_official: boolean;
@@ -471,6 +469,7 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
+          description?: string;
           editors_can_publish?: boolean;
           id?: never;
           is_official?: boolean;
@@ -484,6 +483,7 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
+          description?: string;
           editors_can_publish?: boolean;
           id?: never;
           is_official?: boolean;
@@ -508,9 +508,17 @@ export type Database = {
         Args: { p_workspace_id: number };
         Returns: undefined;
       };
+      find_user_by_username: { Args: { p_username: string }; Returns: string };
       fork_collection: {
         Args: { p_collection_id: number; p_target_workspace_id: number };
         Returns: number;
+      };
+      get_usernames: {
+        Args: { p_user_ids: string[] };
+        Returns: {
+          user_id: string;
+          username: string;
+        }[];
       };
       import_public_symbol: {
         Args: {
@@ -520,6 +528,7 @@ export type Database = {
         };
         Returns: number;
       };
+      is_handle_available: { Args: { p_handle: string }; Returns: boolean };
       search_workspace_symbols: {
         Args: {
           p_dir?: string;

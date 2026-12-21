@@ -89,13 +89,8 @@ async function PublicCollectionContent({
   const { data: claimsData } = await supabase.auth.getClaims();
   const userId = claimsData?.claims?.sub ?? null;
   const symbolIds = rows.map((symbol) => symbol.id);
-  const [{ data: profile }, favorites, personalMenu, copyState] = userId
+  const [favorites, personalMenu, copyState] = userId
     ? await Promise.all([
-        supabase
-          .from("profiles")
-          .select("username")
-          .eq("id", userId)
-          .maybeSingle(),
         getFavoriteCollections(supabase, userId),
         getPersonalAccountMenu(supabase, userId),
         getPublicSymbolCopyState(
@@ -106,7 +101,6 @@ async function PublicCollectionContent({
         ),
       ])
     : [
-        { data: null },
         [],
         undefined,
         {
@@ -158,7 +152,7 @@ async function PublicCollectionContent({
         right={
           userId ? (
             <AccountMenu
-              username={profile?.username ?? "Пользователь"}
+              username={personalMenu?.slug ?? "Пользователь"}
               favoritesCount={favorites.length}
               workspace={personalMenu}
             />

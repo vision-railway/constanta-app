@@ -39,29 +39,21 @@ async function PublicCollectionsContent({
   const query =
     typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
 
-  const [{ data: collections }, { data: profile }, favorites, personalMenu] =
-    await Promise.all([
-      supabase
-        .from("collections")
-        .select(
-          "id, name, slug, description, is_official, updated_at, workspaces!inner(name, slug, deleted_at), collection_symbols(count)",
-        )
-        .eq("visibility", "public")
-        .is("deleted_at", null)
-        .is("workspaces.deleted_at", null)
-        .order("updated_at", { ascending: false }),
-      userId
-        ? supabase
-            .from("profiles")
-            .select("username")
-            .eq("id", userId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      userId ? getFavoriteCollections(supabase, userId) : Promise.resolve([]),
-      userId
-        ? getPersonalAccountMenu(supabase, userId)
-        : Promise.resolve(undefined),
-    ]);
+  const [{ data: collections }, favorites, personalMenu] = await Promise.all([
+    supabase
+      .from("collections")
+      .select(
+        "id, name, slug, description, is_official, updated_at, workspaces!inner(name, slug, deleted_at), collection_symbols(count)",
+      )
+      .eq("visibility", "public")
+      .is("deleted_at", null)
+      .is("workspaces.deleted_at", null)
+      .order("updated_at", { ascending: false }),
+    userId ? getFavoriteCollections(supabase, userId) : Promise.resolve([]),
+    userId
+      ? getPersonalAccountMenu(supabase, userId)
+      : Promise.resolve(undefined),
+  ]);
 
   const needle = query.toLocaleLowerCase("ru");
   // shortcut: search filters the fetched public catalog in memory; move to Postgres when the catalog grows.
@@ -96,7 +88,7 @@ async function PublicCollectionsContent({
         right={
           userId ? (
             <AccountMenu
-              username={profile?.username ?? "Пользователь"}
+              username={personalMenu?.slug ?? "Пользователь"}
               favoritesCount={favorites.length}
               workspace={personalMenu}
             />

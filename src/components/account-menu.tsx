@@ -232,17 +232,20 @@ export function AccountMenu({
                   active={favoritesActive}
                   onNavigate={close}
                 />
-                {!workspace.isPersonal &&
-                  !workspace.isOfficial &&
-                  workspace.isMember && (
-                    <MenuLink
-                      href={`${base}/settings`}
-                      icon={<UsersIcon />}
-                      label="Участники и настройки"
-                      active={settingsActive}
-                      onNavigate={close}
-                    />
-                  )}
+                {(workspace.isPersonal ||
+                  (!workspace.isOfficial && workspace.isMember)) && (
+                  <MenuLink
+                    href={`${base}/settings`}
+                    icon={<UsersIcon />}
+                    label={
+                      workspace.isPersonal
+                        ? "Настройки профиля"
+                        : "Участники и настройки"
+                    }
+                    active={settingsActive}
+                    onNavigate={close}
+                  />
+                )}
               </div>
 
               {workspace.canEdit && (

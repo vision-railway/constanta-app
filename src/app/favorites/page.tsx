@@ -42,8 +42,7 @@ async function FavoritesContent({
   const query =
     typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
 
-  const [{ data: profile }, favorites, personalMenu] = await Promise.all([
-    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
+  const [favorites, personalMenu] = await Promise.all([
     getFavoriteCollections(supabase, userId),
     getPersonalAccountMenu(supabase, userId),
   ]);
@@ -64,7 +63,7 @@ async function FavoritesContent({
         subtitle="Чужие публичные коллекции"
         right={
           <AccountMenu
-            username={profile?.username ?? "Пользователь"}
+            username={personalMenu?.slug ?? "Пользователь"}
             favoritesCount={favorites.length}
             workspace={personalMenu}
           />

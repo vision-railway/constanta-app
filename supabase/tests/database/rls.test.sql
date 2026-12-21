@@ -8,11 +8,11 @@ select no_plan();
 -- Fixtures: direct inserts as postgres (bypasses RLS).
 insert into auth.users (id, email, raw_user_meta_data)
 values
-  ('11111111-1111-1111-1111-111111111111', 'owner@test.local', '{"username":"Owner"}'),
-  ('22222222-2222-2222-2222-222222222222', 'editor@test.local', '{"username":"Editor"}'),
-  ('33333333-3333-3333-3333-333333333333', 'viewer@test.local', '{"username":"Viewer"}'),
-  ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"username":"Outsider"}'),
-  ('66666666-6666-6666-6666-666666666666', 'constanta@test.local', '{"username":"Admin"}');
+  ('11111111-1111-1111-1111-111111111111', 'owner@test.local', '{"username":"owner"}'),
+  ('22222222-2222-2222-2222-222222222222', 'editor@test.local', '{"username":"editor"}'),
+  ('33333333-3333-3333-3333-333333333333', 'viewer@test.local', '{"username":"viewer"}'),
+  ('44444444-4444-4444-4444-444444444444', 'outsider@test.local', '{"username":"outsider"}'),
+  ('66666666-6666-6666-6666-666666666666', 'constanta@test.local', '{"username":"moderator"}');
 
 insert into app.workspaces (id, name, slug, created_by)
 overriding system value
@@ -87,9 +87,10 @@ values
 
 -- Registration trigger.
 select is(
-  (select username from app.profiles where id = '11111111-1111-1111-1111-111111111111'),
-  'Owner',
-  'registration creates a profile'
+  (select slug from app.workspaces
+   where created_by = '11111111-1111-1111-1111-111111111111' and is_personal),
+  'owner',
+  'registration stores the login as the personal workspace handle'
 );
 select ok(
   exists (
@@ -117,20 +118,40 @@ select throws_ok(
        '{"username":"owner"}'
      ) $$,
   '23505', null,
-  'username is unique case-insensitively'
+  'login is unique across personal and shared workspaces'
 );
 select throws_ok(
-  $$ update app.profiles set username = '  '
-     where id = '11111111-1111-1111-1111-111111111111' $$,
+  $$ insert into auth.users (id, email, raw_user_meta_data)
+     values (
+       '55555555-5555-5555-5555-555555555556',
+       'shared-user@test.local',
+       '{"username":"shared"}'
+     ) $$,
+  '23505', null,
+  'shared workspace handle cannot be used as a login'
+);
+select throws_ok(
+  $$ insert into auth.users (id, email, raw_user_meta_data)
+     values (
+       '55555555-5555-5555-5555-555555555557',
+       'bad@test.local',
+       '{"username":"Upper Case"}'
+     ) $$,
+  '22023', null,
+  'registration rejects invalid handles'
+);
+select throws_ok(
+  $$ update app.workspaces set slug = '  '
+     where created_by = '11111111-1111-1111-1111-111111111111' and is_personal $$,
   '23514', null,
-  'username cannot be blank or untrimmed'
+  'handle cannot be blank'
 );
 
 insert into auth.users (id, email, raw_user_meta_data)
 values (
   '77777777-7777-7777-7777-777777777777',
   'admin@test.local',
-  '{"username":"SiteAdmin"}'
+  '{}'
 );
 select ok(
   exists (
@@ -139,7 +160,7 @@ select ok(
       and is_personal
       and slug = 'admin-2'
   ),
-  'registration skips reserved workspace slugs'
+  'generated login skips reserved handles'
 );
 select ok(
   not exists (

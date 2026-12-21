@@ -53,18 +53,22 @@ function ErrorText({ message }: { message?: string }) {
 
 function SettingsForm({
   workspace,
+  isPersonal,
 }: {
   workspace: {
     id: number;
     name: string;
+    description: string;
     editors_can_publish: boolean;
   };
+  isPersonal: boolean;
 }) {
   const [state, formAction, pending] = useActionState<
     WorkspaceActionState,
     FormData
   >(updateWorkspaceSettings, undefined);
   const nameId = useId();
+  const descriptionId = useId();
   const publishId = useId();
 
   return (
@@ -72,7 +76,7 @@ function SettingsForm({
       <input type="hidden" name="workspace_id" value={workspace.id} />
       <div className="space-y-1.5">
         <label htmlFor={nameId} className="block text-sm font-medium">
-          Название
+          Отображаемое название
         </label>
         <input
           id={nameId}
@@ -83,27 +87,42 @@ function SettingsForm({
           className={`${inputClass} w-full`}
         />
       </div>
-      <label
-        htmlFor={publishId}
-        className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
-      >
-        <input
-          id={publishId}
-          type="checkbox"
-          name="editors_can_publish"
-          defaultChecked={workspace.editors_can_publish}
-          className="mt-0.5 size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
+      <div className="space-y-1.5">
+        <label htmlFor={descriptionId} className="block text-sm font-medium">
+          Описание
+        </label>
+        <textarea
+          id={descriptionId}
+          name="description"
+          rows={3}
+          maxLength={2000}
+          defaultValue={workspace.description}
+          className={`${inputClass} w-full`}
         />
-        <span>
-          <span className="block text-sm font-medium">
-            Редакторы могут публиковать коллекции
+      </div>
+      {!isPersonal && (
+        <label
+          htmlFor={publishId}
+          className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
+        >
+          <input
+            id={publishId}
+            type="checkbox"
+            name="editors_can_publish"
+            defaultChecked={workspace.editors_can_publish}
+            className="mt-0.5 size-4 shrink-0 accent-zinc-900 dark:accent-zinc-100"
+          />
+          <span>
+            <span className="block text-sm font-medium">
+              Редакторы могут публиковать коллекции
+            </span>
+            <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+              Если снять галочку, публиковать и снимать с публикации сможет
+              только владелец.
+            </span>
           </span>
-          <span className="block text-xs text-zinc-500 dark:text-zinc-400">
-            Если снять галочку, публиковать и снимать с публикации сможет только
-            владелец.
-          </span>
-        </span>
-      </label>
+        </label>
+      )}
       <ErrorText message={state?.error} />
       {state?.success && (
         <p className="text-sm text-emerald-600">Настройки сохранены.</p>
@@ -261,7 +280,10 @@ function InviteForm({ workspaceId }: { workspaceId: number }) {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             required
-            maxLength={100}
+            maxLength={50}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="Например, colleague"
             className={`${inputClass} w-full`}
           />
@@ -396,19 +418,31 @@ export function WorkspaceSettings({
   workspace,
   currentUserId,
   canManage,
+  isPersonal,
   members,
   invites,
 }: {
   workspace: {
     id: number;
     name: string;
+    description: string;
     editors_can_publish: boolean;
   };
   currentUserId: string;
   canManage: boolean;
+  isPersonal: boolean;
   members: WorkspaceSettingsMember[];
   invites: WorkspaceSettingsInvite[];
 }) {
+  if (isPersonal) {
+    return (
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Настройки профиля</h2>
+        <SettingsForm workspace={workspace} isPersonal />
+      </section>
+    );
+  }
+
   const ownerCount = members.filter((member) => member.role === "owner").length;
   const isSoleOwner =
     canManage &&
@@ -463,7 +497,7 @@ export function WorkspaceSettings({
 
           <section className="space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
             <h2 className="text-lg font-semibold">Настройки пространства</h2>
-            <SettingsForm workspace={workspace} />
+            <SettingsForm workspace={workspace} isPersonal={false} />
           </section>
         </>
       )}

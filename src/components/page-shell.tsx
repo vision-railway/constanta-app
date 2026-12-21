@@ -21,12 +21,14 @@ export function PageHeader({
   title,
   badge,
   subtitle,
+  description,
   back,
   right,
 }: {
   title: string;
   badge?: ReactNode;
   subtitle?: string;
+  description?: string;
   back?: { href: string; label: string };
   right?: ReactNode;
 }) {
@@ -64,6 +66,11 @@ export function PageHeader({
           {subtitle && (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               {subtitle}
+            </p>
+          )}
+          {description && (
+            <p className="mt-1 max-w-2xl whitespace-pre-line text-sm text-zinc-600 dark:text-zinc-400">
+              {description}
             </p>
           )}
         </div>

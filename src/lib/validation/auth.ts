@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { handleSchema } from "@/lib/validation/handles";
 
 const email = z
   .string()
@@ -22,11 +23,7 @@ export const signInSchema = z.object({
 
 export const signUpSchema = z
   .object({
-    username: z
-      .string()
-      .trim()
-      .min(2, { error: "Логин должен быть не короче 2 символов." })
-      .max(100, { error: "Логин должен быть не длиннее 100 символов." }),
+    username: handleSchema,
     email,
     password,
     confirmPassword: password,

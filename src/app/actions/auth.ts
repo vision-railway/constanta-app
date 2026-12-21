@@ -68,18 +68,15 @@ export async function signUp(
   }
 
   const supabase = await createClient();
-  const pattern = parsed.data.username.replace(/[\\%_]/g, "\\$&");
-  const { data: existing, error: checkError } = await supabase
-    .from("profiles")
-    .select("id")
-    .ilike("username", pattern)
-    .limit(1)
-    .maybeSingle();
+  const { data: available, error: checkError } = await supabase.rpc(
+    "is_handle_available",
+    { p_handle: parsed.data.username },
+  );
 
   if (checkError) {
     return { message: "Не удалось проверить логин. Попробуйте ещё раз." };
   }
-  if (existing) {
+  if (!available) {
     return { errors: { username: ["Логин уже занят."] } };
   }
 

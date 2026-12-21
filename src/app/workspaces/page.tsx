@@ -38,34 +38,28 @@ async function WorkspacesContent() {
     redirect("/login");
   }
 
-  const [
-    { data: profile },
-    { data: workspaces },
-    favorites,
-    { data: inviteRows },
-    personalMenu,
-  ] = await Promise.all([
-    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
-    supabase
-      .from("workspaces")
-      .select(
-        "id, name, slug, is_official, workspace_members!inner(role, user_id)",
-      )
-      .eq("workspace_members.user_id", userId)
-      .eq("is_personal", false)
-      .is("deleted_at", null)
-      .order("is_official", { ascending: false })
-      .order("name", { ascending: true }),
-    getFavoriteCollections(supabase, userId),
-    supabase
-      .from("workspace_invites")
-      .select(
-        "id, role, workspaces!inner(name, slug, deleted_at, is_official, is_personal)",
-      )
-      .eq("invitee_id", userId)
-      .order("created_at", { ascending: false }),
-    getPersonalAccountMenu(supabase, userId),
-  ]);
+  const [{ data: workspaces }, favorites, { data: inviteRows }, personalMenu] =
+    await Promise.all([
+      supabase
+        .from("workspaces")
+        .select(
+          "id, name, slug, is_official, workspace_members!inner(role, user_id)",
+        )
+        .eq("workspace_members.user_id", userId)
+        .eq("is_personal", false)
+        .is("deleted_at", null)
+        .order("is_official", { ascending: false })
+        .order("name", { ascending: true }),
+      getFavoriteCollections(supabase, userId),
+      supabase
+        .from("workspace_invites")
+        .select(
+          "id, role, workspaces!inner(name, slug, deleted_at, is_official, is_personal)",
+        )
+        .eq("invitee_id", userId)
+        .order("created_at", { ascending: false }),
+      getPersonalAccountMenu(supabase, userId),
+    ]);
 
   const rows = (workspaces ?? []).map((workspace) => ({
     id: workspace.id,
@@ -101,7 +95,7 @@ async function WorkspacesContent() {
         subtitle="Ваши команды и приглашения"
         right={
           <AccountMenu
-            username={profile?.username ?? "Пользователь"}
+            username={personalMenu?.slug ?? "Пользователь"}
             favoritesCount={favorites.length}
             workspace={personalMenu}
           />

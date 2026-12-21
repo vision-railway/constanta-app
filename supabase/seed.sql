@@ -33,7 +33,7 @@ values
     now(),
     '', '', '', '', '', '', '', '',
     '{"provider":"email","providers":["email"]}',
-    '{"username":"Demo"}',
+    '{"username":"demo"}',
     now(),
     now()
   ),
@@ -47,7 +47,7 @@ values
     now(),
     '', '', '', '', '', '', '', '',
     '{"provider":"email","providers":["email"]}',
-    '{"username":"Colleague"}',
+    '{"username":"colleague"}',
     now(),
     now()
   );

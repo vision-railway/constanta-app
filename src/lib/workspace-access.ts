@@ -45,7 +45,10 @@ export async function getEditableContext(workspaceId: string) {
   return { supabase, workspace, role } as const;
 }
 
-export async function getManageableContext(workspaceId: string) {
+export async function getManageableContext(
+  workspaceId: string,
+  { allowPersonal = false }: { allowPersonal?: boolean } = {},
+) {
   const id = parseId(workspaceId);
   if (id === null) {
     return { error: "Пространство не найдено." } as const;
@@ -63,7 +66,7 @@ export async function getManageableContext(workspaceId: string) {
   const { data: workspace } = await supabase
     .from("workspaces")
     .select(
-      "id, name, slug, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
+      "id, name, slug, description, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -77,7 +80,11 @@ export async function getManageableContext(workspaceId: string) {
     (member) => member.user_id === userId,
   )?.role;
 
-  if (workspace.is_personal || workspace.is_official || role !== "owner") {
+  if (
+    workspace.is_official ||
+    role !== "owner" ||
+    (workspace.is_personal && !allowPersonal)
+  ) {
     return { error: "Недостаточно прав для управления." } as const;
   }
 

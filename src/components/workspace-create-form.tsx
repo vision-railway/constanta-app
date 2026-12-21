@@ -18,15 +18,53 @@ export function WorkspaceCreateForm() {
   return (
     <form action={formAction} className="space-y-3">
       <div className="space-y-1">
+        <label htmlFor="workspace-slug" className="block text-sm font-medium">
+          Адрес
+        </label>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-sm text-zinc-500">/w/</span>
+          <input
+            id="workspace-slug"
+            name="slug"
+            required
+            maxLength={50}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="dinamika-kogan"
+            className={inputClass}
+          />
+        </div>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Строчные латинские буквы, цифры и дефис. Адрес нельзя будет изменить.
+        </p>
+      </div>
+      <div className="space-y-1">
         <label htmlFor="workspace-name" className="block text-sm font-medium">
-          Название пространства
+          Отображаемое название
         </label>
         <input
           id="workspace-name"
           name="name"
           required
           maxLength={100}
-          placeholder="Например, Физический кружок"
+          placeholder="Например, Динамика пути Когана"
+          className={inputClass}
+        />
+      </div>
+      <div className="space-y-1">
+        <label
+          htmlFor="workspace-description"
+          className="block text-sm font-medium"
+        >
+          Описание
+        </label>
+        <textarea
+          id="workspace-description"
+          name="description"
+          rows={3}
+          maxLength={2000}
+          placeholder="Необязательно"
           className={inputClass}
         />
       </div>

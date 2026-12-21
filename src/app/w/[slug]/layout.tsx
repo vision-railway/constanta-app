@@ -2,7 +2,10 @@ import { io } from "next/cache";
 import { type ReactNode, Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
-import { getFavoriteCollections } from "@/lib/collections";
+import {
+  getFavoriteCollections,
+  getPersonalWorkspace,
+} from "@/lib/collections";
 import { memberRoleLabels } from "@/lib/member-roles";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
@@ -29,31 +32,25 @@ async function WorkspaceShell({
   const { supabase, userId, workspace, role, isMember, canEdit } =
     await getWorkspaceContext(slug);
 
-  const [
-    { data: symbols },
-    { data: collections },
-    { data: profile },
-    favorites,
-  ] = await Promise.all([
-    supabase
-      .from("symbols")
-      .select("id, section_id")
-      .eq("workspace_id", workspace.id)
-      .is("deleted_at", null),
-    supabase
-      .from("collections")
-      .select("id")
-      .eq("workspace_id", workspace.id)
-      .is("deleted_at", null),
-    supabase.from("profiles").select("username").eq("id", userId).maybeSingle(),
-    getFavoriteCollections(supabase, userId),
-  ]);
+  const [{ data: symbols }, { data: collections }, personal, favorites] =
+    await Promise.all([
+      supabase
+        .from("symbols")
+        .select("id, section_id")
+        .eq("workspace_id", workspace.id)
+        .is("deleted_at", null),
+      supabase
+        .from("collections")
+        .select("id")
+        .eq("workspace_id", workspace.id)
+        .is("deleted_at", null),
+      getPersonalWorkspace(supabase, userId),
+      getFavoriteCollections(supabase, userId),
+    ]);
 
   const symbolRows = symbols ?? [];
   const isPersonal = workspace.is_personal;
-  const displayName = isPersonal
-    ? (profile?.username ?? workspace.name)
-    : workspace.name;
+  const displayName = workspace.name;
 
   return (
     <PageShell>
@@ -66,10 +63,11 @@ async function WorkspaceShell({
             </span>
           ) : undefined
         }
-        subtitle={isPersonal ? "Ваш личный аккаунт" : `/${workspace.slug}`}
+        subtitle={isPersonal ? `@${workspace.slug}` : `/${workspace.slug}`}
+        description={workspace.description}
         right={
           <AccountMenu
-            username={profile?.username ?? "Пользователь"}
+            username={personal?.slug ?? "Пользователь"}
             favoritesCount={favorites.length}
             workspace={{
               slug: workspace.slug,
