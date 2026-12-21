@@ -3,9 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
-import { CreateDisclosure } from "@/components/create-disclosure";
 import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
-import { WorkspaceCreateForm } from "@/components/workspace-create-form";
+import { WorkspaceCreateDialog } from "@/components/workspace-create-form";
 import {
   type PendingInvite,
   WorkspaceInvites,
@@ -104,13 +103,7 @@ async function WorkspacesContent() {
 
       <div className="min-w-0 space-y-6">
         <WorkspaceInvites invites={invites} />
-        <CreateDisclosure
-          title="Ваши пространства"
-          description="Создавайте пространства, приглашайте участников и настраивайте роли."
-          actionLabel="Новое пространство"
-        >
-          <WorkspaceCreateForm />
-        </CreateDisclosure>
+        <WorkspaceCreateDialog />
         {rows.length > 0 ? (
           <ul className="space-y-3">
             {rows.map((workspace) => (
