@@ -126,6 +126,23 @@ export function SymbolBrowser({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const requestIdRef = useRef(0);
   const loadedQueryRef = useRef(filtersKey);
+  const serverPageRef = useRef(initialPage);
+
+  useEffect(() => {
+    if (serverPageRef.current === initialPage) return;
+    serverPageRef.current = initialPage;
+    requestIdRef.current += 1;
+    loadedQueryRef.current = filtersKey;
+    setItems(initialPage.items);
+    setCollectionIdsBySymbol(initialPage.collectionIdsBySymbol);
+    setTotal(initialPage.total);
+    setFacets(initialPage.facets);
+    setFacetTotals(initialPage.facetTotals);
+    setOffset(initialPage.items.length);
+    setSearching(false);
+    setLoadingMore(false);
+    setLoadError(null);
+  }, [initialPage, filtersKey]);
 
   useEffect(() => {
     if (filtersKey === loadedQueryRef.current) {
