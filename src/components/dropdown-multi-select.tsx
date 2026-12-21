@@ -35,6 +35,8 @@ export function DropdownMultiSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  // "All" is explicit: manually selecting every option must not check it.
+  const [allChecked, setAllChecked] = useState(false);
   const [position, setPosition] = useState<{
     top?: number;
     bottom?: number;
@@ -56,11 +58,22 @@ export function DropdownMultiSelect({
     );
   }, [items, search]);
 
-  const allActive =
+  const allItemsSelected =
     items.length > 0 && items.every((item) => selectedSet.has(item.value));
+  const allActive = allChecked && allItemsSelected;
+
+  useEffect(() => {
+    if (!allActive) setAllChecked(false);
+  }, [allActive]);
 
   function toggleAll() {
-    onChange(allActive ? [] : items.map((item) => item.value));
+    if (allActive) {
+      setAllChecked(false);
+      onChange([]);
+    } else {
+      setAllChecked(true);
+      onChange(items.map((item) => item.value));
+    }
   }
 
   const names = selected.map(
@@ -132,6 +145,7 @@ export function DropdownMultiSelect({
   }, [open]);
 
   function toggle(value: string, checked: boolean) {
+    setAllChecked(false);
     onChange(
       checked
         ? [...selected, value]
@@ -256,7 +270,10 @@ export function DropdownMultiSelect({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onChange([])}
+                  onClick={() => {
+                    setAllChecked(false);
+                    onChange([]);
+                  }}
                   className="rounded-md text-xs font-medium text-danger transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                 >
                   Сбросить

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { FilterSearchInput } from "@/components/filter-search-input";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 
@@ -35,14 +35,27 @@ export function CheckboxFilterList({
 }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(false);
+  // "All" is explicit: manually selecting every option must not check it.
+  const [allChecked, setAllChecked] = useState(false);
   const idPrefix = useId();
   const showSearch = searchable && items.length > searchThreshold;
   const selectedSet = useMemo(() => new Set(selected), [selected]);
-  const allActive =
+  const allItemsSelected =
     items.length > 0 && items.every((item) => selectedSet.has(item.value));
+  const allActive = allChecked && allItemsSelected;
+
+  useEffect(() => {
+    if (!allActive) setAllChecked(false);
+  }, [allActive]);
 
   function toggleAll() {
-    onChange(allActive ? [] : items.map((item) => item.value));
+    if (allActive) {
+      setAllChecked(false);
+      onChange([]);
+    } else {
+      setAllChecked(true);
+      onChange(items.map((item) => item.value));
+    }
   }
 
   const filtered = useMemo(() => {
@@ -58,6 +71,7 @@ export function CheckboxFilterList({
   const scrollable = expanded && hasMore;
 
   function toggle(value: string, checked: boolean) {
+    setAllChecked(false);
     onChange(
       checked
         ? [...selected, value]
@@ -140,7 +154,10 @@ export function CheckboxFilterList({
           {selected.length > 0 && (
             <button
               type="button"
-              onClick={() => onChange([])}
+              onClick={() => {
+                setAllChecked(false);
+                onChange([]);
+              }}
               className="rounded-md text-xs font-medium text-danger transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
             >
               Сбросить
