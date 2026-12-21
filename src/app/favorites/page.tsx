@@ -12,8 +12,10 @@ import {
 import { ForkCollectionButton } from "@/components/fork-collection-button";
 import { TrashIcon } from "@/components/icons";
 import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
-import { getPersonalAccountMenu } from "@/lib/account-menu";
-import { getFavoriteCollections } from "@/lib/collections";
+import {
+  getFavoriteCollections,
+  getPersonalAccountMenu,
+} from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 
 export default function FavoritesPage({
@@ -63,9 +65,9 @@ async function FavoritesContent({
         subtitle="Чужие публичные коллекции"
         right={
           <AccountMenu
-            username={personalMenu?.slug ?? "Пользователь"}
+            personalSlug={personalMenu?.slug}
+            symbolsCount={personalMenu?.symbolsCount}
             favoritesCount={favorites.length}
-            workspace={personalMenu}
           />
         }
       />

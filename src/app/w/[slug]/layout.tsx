@@ -5,7 +5,7 @@ import { PageHeader, PageLoading, PageShell } from "@/components/page-shell";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import {
   getFavoriteCollections,
-  getPersonalWorkspace,
+  getPersonalAccountMenu,
 } from "@/lib/collections";
 import { memberRoleLabels } from "@/lib/member-roles";
 import { getWorkspaceContext } from "@/lib/workspaces";
@@ -33,23 +33,11 @@ async function WorkspaceShell({
   const { supabase, userId, workspace, role, isMember, canEdit } =
     await getWorkspaceContext(slug);
 
-  const [{ data: symbols }, { data: collections }, personal, favorites] =
-    await Promise.all([
-      supabase
-        .from("symbols")
-        .select("id, section_id")
-        .eq("workspace_id", workspace.id)
-        .is("deleted_at", null),
-      supabase
-        .from("collections")
-        .select("id")
-        .eq("workspace_id", workspace.id)
-        .is("deleted_at", null),
-      getPersonalWorkspace(supabase, userId),
-      getFavoriteCollections(supabase, userId),
-    ]);
+  const [personalMenu, favorites] = await Promise.all([
+    getPersonalAccountMenu(supabase, userId),
+    getFavoriteCollections(supabase, userId),
+  ]);
 
-  const symbolRows = symbols ?? [];
   const isPersonal = workspace.is_personal;
   const displayName = workspace.name;
 
@@ -68,19 +56,9 @@ async function WorkspaceShell({
         description={workspace.description}
         right={
           <AccountMenu
-            username={personal?.slug ?? "Пользователь"}
+            personalSlug={personalMenu?.slug}
+            symbolsCount={personalMenu?.symbolsCount}
             favoritesCount={favorites.length}
-            workspace={{
-              slug: workspace.slug,
-              canEdit,
-              isPersonal,
-              isOfficial: workspace.is_official,
-              isMember,
-              counts: {
-                symbols: symbolRows.length,
-                collections: (collections ?? []).length,
-              },
-            }}
           />
         }
       />

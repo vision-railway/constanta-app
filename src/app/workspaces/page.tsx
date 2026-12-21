@@ -10,8 +10,10 @@ import {
   WorkspaceInvites,
 } from "@/components/workspace-invites";
 import { WorkspaceRowActions } from "@/components/workspace-row-actions";
-import { getPersonalAccountMenu } from "@/lib/account-menu";
-import { getFavoriteCollections } from "@/lib/collections";
+import {
+  getFavoriteCollections,
+  getPersonalAccountMenu,
+} from "@/lib/collections";
 import { type MemberRole, memberRoleLabels } from "@/lib/member-roles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -115,9 +117,9 @@ async function WorkspacesContent() {
         subtitle="Ваши команды и приглашения"
         right={
           <AccountMenu
-            username={personalMenu?.slug ?? "Пользователь"}
+            personalSlug={personalMenu?.slug}
+            symbolsCount={personalMenu?.symbolsCount}
             favoritesCount={favorites.length}
-            workspace={personalMenu}
           />
         }
       />

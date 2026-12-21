@@ -43,6 +43,22 @@ export async function getPersonalWorkspace(
   return data;
 }
 
+export async function getPersonalAccountMenu(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+) {
+  const personal = await getPersonalWorkspace(supabase, userId);
+  if (!personal) return undefined;
+
+  const { count } = await supabase
+    .from("symbols")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", personal.id)
+    .is("deleted_at", null);
+
+  return { slug: personal.slug, symbolsCount: count ?? 0 };
+}
+
 export async function getPublicSymbolCopyState(
   supabase: SupabaseClient<Database>,
   userId: string | null,

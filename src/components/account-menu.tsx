@@ -7,16 +7,14 @@ import { signOut } from "@/app/actions/auth";
 import {
   BookOpenIcon,
   BuildingIcon,
-  FolderIcon,
   LogOutIcon,
   SigmaIcon,
   StarIcon,
 } from "@/components/icons";
-import type { AccountMenuWorkspaceData } from "@/lib/account-menu";
 
 export type AccountMenuProps = {
-  username: string;
-  workspace?: AccountMenuWorkspaceData;
+  personalSlug?: string;
+  symbolsCount?: number;
   favoritesCount?: number;
 };
 
@@ -117,10 +115,11 @@ function Avatar({ username }: { username: string }) {
 }
 
 export function AccountMenu({
-  username,
-  workspace,
+  personalSlug,
+  symbolsCount,
   favoritesCount = 0,
 }: AccountMenuProps) {
+  const username = personalSlug ?? "Пользователь";
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -153,8 +152,7 @@ export function AccountMenu({
   }, [open]);
 
   const close = () => setOpen(false);
-  const base = workspace ? `/w/${workspace.slug}` : null;
-  const inWorkspace = pathname.startsWith("/w/");
+  const symbolsHref = personalSlug ? `/w/${personalSlug}` : "/";
   const favoritesActive = pathname === "/favorites";
   const publicCollectionsActive = pathname === "/collections";
 
@@ -190,36 +188,16 @@ export function AccountMenu({
 
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
 
-          {workspace && base && !inWorkspace && (
-            <>
-              <div className="space-y-0.5">
-                <GroupTitle>
-                  {workspace.isPersonal ? "Личный аккаунт" : "Пространство"}
-                </GroupTitle>
-                <MenuLink
-                  href={base}
-                  icon={<SigmaIcon />}
-                  label="Все символы"
-                  count={workspace.counts.symbols}
-                  active={pathname === base}
-                  onNavigate={close}
-                />
-                <MenuLink
-                  href={`${base}/collections`}
-                  icon={<FolderIcon />}
-                  label="Коллекции"
-                  count={workspace.counts.collections}
-                  active={pathname.startsWith(`${base}/collections`)}
-                  onNavigate={close}
-                />
-              </div>
-
-              <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-            </>
-          )}
-
           <div className="space-y-0.5">
             <GroupTitle>Аккаунт</GroupTitle>
+            <MenuLink
+              href={symbolsHref}
+              icon={<SigmaIcon />}
+              label="Мои символы"
+              count={symbolsCount}
+              active={pathname === symbolsHref}
+              onNavigate={close}
+            />
             <MenuLink
               href="/workspaces"
               icon={<BuildingIcon />}
@@ -242,14 +220,6 @@ export function AccountMenu({
               active={favoritesActive}
               onNavigate={close}
             />
-            {!workspace && (
-              <MenuLink
-                href="/"
-                icon={<SigmaIcon />}
-                label="Личный аккаунт"
-                onNavigate={close}
-              />
-            )}
           </div>
 
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />

@@ -14,10 +14,10 @@ import {
   type PublicCollectionSymbol,
   PublicCollectionSymbols,
 } from "@/components/public-collection-symbols";
-import { getPersonalAccountMenu } from "@/lib/account-menu";
 import { parseCollectionSymbolFilters } from "@/lib/collection-symbol-filters";
 import {
   getFavoriteCollections,
+  getPersonalAccountMenu,
   getPublicSymbolCopyState,
 } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
@@ -152,9 +152,9 @@ async function PublicCollectionContent({
         right={
           userId ? (
             <AccountMenu
-              username={personalMenu?.slug ?? "Пользователь"}
+              personalSlug={personalMenu?.slug}
+              symbolsCount={personalMenu?.symbolsCount}
               favoritesCount={favorites.length}
-              workspace={personalMenu}
             />
           ) : (
             <LoginLink />

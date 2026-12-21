@@ -14,8 +14,10 @@ import {
   PageLoading,
   PageShell,
 } from "@/components/page-shell";
-import { getPersonalAccountMenu } from "@/lib/account-menu";
-import { getFavoriteCollections } from "@/lib/collections";
+import {
+  getFavoriteCollections,
+  getPersonalAccountMenu,
+} from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 
 export default function PublicCollectionsPage({
@@ -88,9 +90,9 @@ async function PublicCollectionsContent({
         right={
           userId ? (
             <AccountMenu
-              username={personalMenu?.slug ?? "Пользователь"}
+              personalSlug={personalMenu?.slug}
+              symbolsCount={personalMenu?.symbolsCount}
               favoritesCount={favorites.length}
-              workspace={personalMenu}
             />
           ) : (
             <LoginLink />
