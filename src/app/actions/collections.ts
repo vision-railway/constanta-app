@@ -7,7 +7,7 @@ import { getPersonalWorkspace } from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 import { uniqueSlug } from "@/lib/unique-slug";
 import { collectionSchema } from "@/lib/validation/collections";
-import { uuidPattern } from "@/lib/validation/symbols";
+import { parseId } from "@/lib/validation/symbols";
 import { getEditableContext, getString } from "@/lib/workspace-access";
 
 export type CollectionFormState =
@@ -78,8 +78,8 @@ export async function updateCollection(
   _prev: CollectionFormState,
   formData: FormData,
 ): Promise<CollectionFormState> {
-  const id = getString(formData, "id");
-  if (!uuidPattern.test(id)) return { error: "Коллекция не найдена." };
+  const id = parseId(getString(formData, "id"));
+  if (id === null) return { error: "Коллекция не найдена." };
 
   const parsed = parseCollection(formData);
   if (!parsed.success) {
@@ -125,8 +125,8 @@ export async function deleteCollection(
   const context = await getEditableContext(getString(formData, "workspace_id"));
   if ("error" in context) return { error: context.error };
 
-  const id = getString(formData, "id");
-  if (!uuidPattern.test(id)) return { error: "Коллекция не найдена." };
+  const id = parseId(getString(formData, "id"));
+  if (id === null) return { error: "Коллекция не найдена." };
 
   const { supabase, workspace } = context;
   const { error } = await supabase
@@ -143,9 +143,9 @@ export async function deleteCollection(
 }
 
 export async function removeSymbolFromCollection(formData: FormData) {
-  const symbolId = getString(formData, "symbol_id");
-  const collectionId = getString(formData, "collection_id");
-  if (!uuidPattern.test(symbolId) || !uuidPattern.test(collectionId)) return;
+  const symbolId = parseId(getString(formData, "symbol_id"));
+  const collectionId = parseId(getString(formData, "collection_id"));
+  if (symbolId === null || collectionId === null) return;
 
   const context = await getEditableContext(getString(formData, "workspace_id"));
   if ("error" in context) return;
@@ -164,9 +164,9 @@ export async function removeSymbolFromCollection(formData: FormData) {
 function parseCollectionIds(formData: FormData) {
   const ids = formData
     .getAll("collection_id")
-    .filter((value): value is string => typeof value === "string");
-  if (ids.some((id) => !uuidPattern.test(id))) return null;
-  return Array.from(new Set(ids));
+    .map((value) => (typeof value === "string" ? parseId(value) : null));
+  if (ids.some((id) => id === null)) return null;
+  return Array.from(new Set(ids as number[]));
 }
 
 function pickerError(error: { code?: string } | null) {
@@ -186,9 +186,9 @@ export async function setSymbolCollections(
   _prev: CollectionPickerState,
   formData: FormData,
 ): Promise<CollectionPickerState> {
-  const symbolId = getString(formData, "symbol_id");
+  const symbolId = parseId(getString(formData, "symbol_id"));
   const collectionIds = parseCollectionIds(formData);
-  if (!uuidPattern.test(symbolId) || collectionIds === null) {
+  if (symbolId === null || collectionIds === null) {
     return { error: "Символ или коллекция не найдены." };
   }
 
@@ -208,17 +208,17 @@ export async function importPublicSymbol(
   _prev: CollectionPickerState,
   formData: FormData,
 ): Promise<CollectionPickerState> {
-  const symbolId = getString(formData, "symbol_id");
+  const symbolId = parseId(getString(formData, "symbol_id"));
   const collectionIds = parseCollectionIds(formData);
   const sectionRaw = getString(formData, "section_id");
-  if (!uuidPattern.test(symbolId) || collectionIds === null) {
+  if (symbolId === null || collectionIds === null) {
     return { error: "Символ или коллекция не найдены." };
   }
-  if (
-    sectionRaw !== "" &&
-    sectionRaw !== "none" &&
-    !uuidPattern.test(sectionRaw)
-  ) {
+  const sectionId =
+    sectionRaw === "" || sectionRaw === "none"
+      ? undefined
+      : parseId(sectionRaw);
+  if (sectionId === null) {
     return { error: "Некорректный раздел." };
   }
 
@@ -226,8 +226,7 @@ export async function importPublicSymbol(
   const { error } = await supabase.rpc("import_public_symbol", {
     p_symbol_id: symbolId,
     p_collection_ids: collectionIds,
-    p_section_id:
-      sectionRaw === "" || sectionRaw === "none" ? undefined : sectionRaw,
+    p_section_id: sectionId,
   });
 
   if (error) return { error: pickerError(error) };
@@ -237,8 +236,8 @@ export async function importPublicSymbol(
 }
 
 export async function toggleCollectionFavorite(formData: FormData) {
-  const collectionId = getString(formData, "collection_id");
-  if (!uuidPattern.test(collectionId)) return;
+  const collectionId = parseId(getString(formData, "collection_id"));
+  if (collectionId === null) return;
 
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
@@ -292,8 +291,8 @@ export async function forkPublicCollection(
   _prev: CollectionFormState,
   formData: FormData,
 ): Promise<CollectionFormState> {
-  const collectionId = getString(formData, "collection_id");
-  if (!uuidPattern.test(collectionId)) {
+  const collectionId = parseId(getString(formData, "collection_id"));
+  if (collectionId === null) {
     return { error: "Коллекция не найдена." };
   }
 
@@ -340,10 +339,10 @@ export async function forkPublicCollection(
 }
 
 export async function forkCollection(formData: FormData) {
-  const collectionId = getString(formData, "collection_id");
-  const targetWorkspaceId = getString(formData, "target_workspace_id");
+  const collectionId = parseId(getString(formData, "collection_id"));
+  const targetWorkspaceId = parseId(getString(formData, "target_workspace_id"));
   const slug = getString(formData, "workspace_slug");
-  if (!uuidPattern.test(collectionId) || !uuidPattern.test(targetWorkspaceId)) {
+  if (collectionId === null || targetWorkspaceId === null) {
     return;
   }
 

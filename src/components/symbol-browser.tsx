@@ -39,8 +39,8 @@ type SymbolKind = (typeof symbolKinds)[number];
 type SortOption = SymbolSortOption;
 
 type SymbolDialog =
-  | { mode: "view"; id: string }
-  | { mode: "edit"; id: string; backToView: boolean }
+  | { mode: "view"; id: number }
+  | { mode: "edit"; id: number; backToView: boolean }
   | null;
 
 const sortLabels: Record<SortOption, string> = {
@@ -93,14 +93,14 @@ export function SymbolBrowser({
   sections: availableSections,
   availableTags,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   workspaceSlug: string;
   canEdit: boolean;
   initialFilters: SymbolFilters;
   initialPage: SymbolSearchPage;
   collections: CollectionOption[];
-  sections: { id: string; name: string; color: string | null }[];
-  availableTags: { id: string; name: string }[];
+  sections: { id: number; name: string; color: string | null }[];
+  availableTags: { id: number; name: string }[];
 }) {
   const {
     filters,
@@ -111,7 +111,7 @@ export function SymbolBrowser({
   } = useSymbolFilters(initialFilters);
   const [items, setItems] = useState<BrowserSymbol[]>(initialPage.items);
   const [collectionIdsBySymbol, setCollectionIdsBySymbol] = useState<
-    Record<string, string[]>
+    Record<number, number[]>
   >(initialPage.collectionIdsBySymbol);
   const [total, setTotal] = useState(initialPage.total);
   const [facets, setFacets] = useState<SymbolFacets>(initialPage.facets);
@@ -308,7 +308,7 @@ export function SymbolBrowser({
           value: selectedSymbol.value ?? "",
           unit: selectedSymbol.unit ?? "",
           notes_md: selectedSymbol.notes_md,
-          section_id: selectedSymbol.section_id ?? "",
+          section_id: selectedSymbol.section_id?.toString() ?? "",
           aliases: selectedSymbol.aliases.join(", "),
           tagNames: selectedSymbol.tags,
         }

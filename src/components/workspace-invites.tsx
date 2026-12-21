@@ -9,7 +9,7 @@ import {
 import { type MemberRole, memberRoleLabels } from "@/lib/member-roles";
 
 export type PendingInvite = {
-  id: string;
+  id: number;
   role: MemberRole;
   workspace: { name: string; slug: string };
 };

@@ -23,7 +23,7 @@ import {
 export type TaxonomyKind = "section" | "tag";
 
 export type TaxonomyItem = {
-  id: string;
+  id: number;
   name: string;
   color: string | null;
   created_at: string;
@@ -139,7 +139,7 @@ function TaxonomyFormDialog({
   onClose,
 }: {
   kind: TaxonomyKind;
-  workspaceId: string;
+  workspaceId: number;
   item?: TaxonomyItem;
   onClose: () => void;
 }) {
@@ -306,7 +306,7 @@ function TaxonomyDeleteDialog({
   onClose,
 }: {
   kind: TaxonomyKind;
-  workspaceId: string;
+  workspaceId: number;
   item: TaxonomyItem;
   onClose: () => void;
 }) {
@@ -390,7 +390,7 @@ export function TaxonomyManager({
   items,
 }: {
   kind: TaxonomyKind;
-  workspaceId: string;
+  workspaceId: number;
   items: TaxonomyItem[];
 }) {
   const copy = copyByKind[kind];

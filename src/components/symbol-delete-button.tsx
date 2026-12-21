@@ -13,8 +13,8 @@ export function SymbolDeleteButton({
   className = "",
   onDeleted,
 }: {
-  workspaceId: string;
-  symbolId: string;
+  workspaceId: number;
+  symbolId: number;
   symbolName: string;
   className?: string;
   onDeleted?: () => void;

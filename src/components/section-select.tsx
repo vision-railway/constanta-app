@@ -3,7 +3,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 export type SectionOption = {
-  id: string;
+  id: number;
   name: string;
   color: string | null;
 };

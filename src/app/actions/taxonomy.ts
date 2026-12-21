@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { uniqueSlug } from "@/lib/unique-slug";
-import { uuidPattern } from "@/lib/validation/symbols";
+import { parseId } from "@/lib/validation/symbols";
 import { taxonomySchema } from "@/lib/validation/taxonomy";
 import { getEditableContext, getString } from "@/lib/workspace-access";
 
@@ -55,8 +55,8 @@ async function updateTaxonomy(
   workspaceId: string,
   formData: FormData,
 ): Promise<TaxonomyState> {
-  const id = getString(formData, "id");
-  if (!uuidPattern.test(id)) {
+  const id = parseId(getString(formData, "id"));
+  if (id === null) {
     return { error: "Не найдено." };
   }
 
@@ -95,8 +95,8 @@ async function deleteTaxonomy(
   workspaceId: string,
   formData: FormData,
 ): Promise<TaxonomyState> {
-  const id = getString(formData, "id");
-  if (!uuidPattern.test(id)) {
+  const id = parseId(getString(formData, "id"));
+  if (id === null) {
     return { error: "Не найдено." };
   }
 

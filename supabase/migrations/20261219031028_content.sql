@@ -1,8 +1,8 @@
 -- Content: sections, tags, symbols, symbol_tags.
 
 create table public.sections (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id bigint primary key generated always as identity,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   name text not null,
   slug text not null,
   color text,
@@ -26,8 +26,8 @@ create unique index sections_workspace_name_lower_uidx
   on public.sections (workspace_id, lower(name));
 
 create table public.tags (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id bigint primary key generated always as identity,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   name text not null,
   slug text not null,
   color text,
@@ -50,19 +50,19 @@ create unique index tags_workspace_name_lower_uidx
   on public.tags (workspace_id, lower(name));
 
 create table public.symbols (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id bigint primary key generated always as identity,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   created_by uuid default auth.uid() references auth.users (id) on delete set null,
   latex text not null,
   name text not null,
   aliases text[] not null default '{}',
-  section_id uuid,
+  section_id bigint,
   kind public.symbol_kind,
   value text,
   unit text,
   notes_md text not null default '',
   metadata jsonb not null default '{}'::jsonb,
-  origin_symbol_id uuid references public.symbols (id) on delete set null,
+  origin_symbol_id bigint references public.symbols (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
@@ -98,9 +98,9 @@ create unique index symbols_workspace_origin_active_uidx
   where origin_symbol_id is not null and deleted_at is null;
 
 create table public.symbol_tags (
-  workspace_id uuid not null,
-  symbol_id uuid not null,
-  tag_id uuid not null,
+  workspace_id bigint not null,
+  symbol_id bigint not null,
+  tag_id bigint not null,
   primary key (symbol_id, tag_id),
   constraint symbol_tags_symbol_fkey
     foreign key (workspace_id, symbol_id)
@@ -127,7 +127,7 @@ create trigger symbols_set_updated_at
   before update on public.symbols
   for each row execute function private.set_updated_at();
 
-create or replace function private.is_member_symbol(p_symbol_id uuid)
+create or replace function private.is_member_symbol(p_symbol_id bigint)
 returns boolean
 language sql
 stable
@@ -291,8 +291,8 @@ grant delete on table public.symbol_tags to authenticated;
 grant all on table public.sections, public.tags, public.symbols, public.symbol_tags
   to service_role;
 
-revoke all on function private.is_member_symbol(uuid) from public;
+revoke all on function private.is_member_symbol(bigint) from public;
 revoke all on function private.enforce_symbol_tags_limit() from public;
 
-grant execute on function private.is_member_symbol(uuid) to authenticated, service_role;
+grant execute on function private.is_member_symbol(bigint) to authenticated, service_role;
 grant execute on function private.enforce_symbol_tags_limit() to authenticated, service_role;

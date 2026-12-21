@@ -114,8 +114,8 @@ async function PublicCollectionContent({
           collections: [],
           sections: [],
           copiesByOrigin: new Map<
-            string,
-            { symbolId: string; collectionIds: string[] }
+            number,
+            { symbolId: number; collectionIds: number[] }
           >(),
         },
       ];

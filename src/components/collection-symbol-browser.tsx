@@ -58,7 +58,7 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
   const pathname = usePathname();
   const [filters, setFilters] = useState(initialFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { uuidPattern } from "@/lib/validation/symbols";
+import { parseId } from "@/lib/validation/symbols";
 
 export function getString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -7,7 +7,8 @@ export function getString(formData: FormData, key: string) {
 }
 
 export async function getEditableContext(workspaceId: string) {
-  if (!uuidPattern.test(workspaceId)) {
+  const id = parseId(workspaceId);
+  if (id === null) {
     return { error: "Пространство не найдено." } as const;
   }
 
@@ -25,7 +26,7 @@ export async function getEditableContext(workspaceId: string) {
     .select(
       "id, slug, is_official, editors_can_publish, workspace_members(user_id, role)",
     )
-    .eq("id", workspaceId)
+    .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
 
@@ -45,7 +46,8 @@ export async function getEditableContext(workspaceId: string) {
 }
 
 export async function getManageableContext(workspaceId: string) {
-  if (!uuidPattern.test(workspaceId)) {
+  const id = parseId(workspaceId);
+  if (id === null) {
     return { error: "Пространство не найдено." } as const;
   }
 
@@ -63,7 +65,7 @@ export async function getManageableContext(workspaceId: string) {
     .select(
       "id, name, slug, is_official, is_personal, editors_can_publish, workspace_members(user_id, role)",
     )
-    .eq("id", workspaceId)
+    .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
 

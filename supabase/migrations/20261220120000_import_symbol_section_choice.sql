@@ -1,27 +1,27 @@
 -- Allow choosing a section when importing a public symbol.
 
-drop function public.import_public_symbol(uuid, uuid[]);
-drop function private.copy_symbol_to_workspace(uuid, uuid, uuid);
+drop function public.import_public_symbol(bigint, bigint[]);
+drop function private.copy_symbol_to_workspace(bigint, bigint, uuid);
 
 create or replace function private.copy_symbol_to_workspace(
-  p_source_symbol_id uuid,
-  p_target_workspace_id uuid,
+  p_source_symbol_id bigint,
+  p_target_workspace_id bigint,
   p_user_id uuid,
-  p_section_id uuid default null,
+  p_section_id bigint default null,
   p_override_section boolean default false
 )
-returns uuid
+returns bigint
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_source public.symbols%rowtype;
-  v_target_symbol_id uuid;
-  v_target_section_id uuid;
+  v_target_symbol_id bigint;
+  v_target_section_id bigint;
   v_source_section public.sections%rowtype;
   v_tag record;
-  v_target_tag_id uuid;
+  v_target_tag_id bigint;
 begin
   select s.*
   into v_source
@@ -150,20 +150,20 @@ end;
 $$;
 
 create or replace function public.import_public_symbol(
-  p_symbol_id uuid,
-  p_collection_ids uuid[] default '{}',
-  p_section_id uuid default null,
+  p_symbol_id bigint,
+  p_collection_ids bigint[] default '{}',
+  p_section_id bigint default null,
   p_override_section boolean default false
 )
-returns uuid
+returns bigint
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
-  v_target_workspace_id uuid;
-  v_target_symbol_id uuid;
+  v_target_workspace_id bigint;
+  v_target_symbol_id bigint;
 begin
   if v_user is null then
     raise exception 'authentication required' using errcode = '28000';
@@ -196,15 +196,15 @@ end;
 $$;
 
 revoke all on function private.copy_symbol_to_workspace(
-  uuid, uuid, uuid, uuid, boolean
+  bigint, bigint, uuid, bigint, boolean
 ) from public;
 revoke all on function public.import_public_symbol(
-  uuid, uuid[], uuid, boolean
+  bigint, bigint[], bigint, boolean
 ) from public;
 
 grant execute on function private.copy_symbol_to_workspace(
-  uuid, uuid, uuid, uuid, boolean
+  bigint, bigint, uuid, bigint, boolean
 ) to service_role;
 grant execute on function public.import_public_symbol(
-  uuid, uuid[], uuid, boolean
+  bigint, bigint[], bigint, boolean
 ) to authenticated, service_role;

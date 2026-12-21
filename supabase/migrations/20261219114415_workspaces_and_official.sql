@@ -1,7 +1,7 @@
 -- Workspaces as user organizations, username invites, and official content ownership.
 
 -- Official workspace owners can edit content, but cannot manage the workspace itself.
-create or replace function private.can_edit(p_workspace_id uuid)
+create or replace function private.can_edit(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -17,7 +17,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_publish(p_workspace_id uuid)
+create or replace function private.can_publish(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -38,7 +38,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_invite(p_workspace_id uuid)
+create or replace function private.can_invite(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -60,8 +60,8 @@ $$;
 drop table public.workspace_invites;
 
 create table public.workspace_invites (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id bigint primary key generated always as identity,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   invitee_id uuid not null references public.profiles (id) on delete cascade,
   role public.member_role not null default 'editor',
   invited_by uuid default auth.uid() references public.profiles (id) on delete set null,
@@ -151,7 +151,7 @@ create policy workspace_members_delete_self
     )
   );
 
-create or replace function public.accept_workspace_invite(p_invite_id uuid)
+create or replace function public.accept_workspace_invite(p_invite_id bigint)
 returns text
 language plpgsql
 security definer
@@ -198,22 +198,13 @@ begin
 end;
 $$;
 
-revoke all on function public.accept_workspace_invite(uuid) from public;
-grant execute on function public.accept_workspace_invite(uuid)
+revoke all on function public.accept_workspace_invite(bigint) from public;
+grant execute on function public.accept_workspace_invite(bigint)
   to authenticated, service_role;
 
-revoke all on function private.can_edit(uuid) from public;
-revoke all on function private.can_publish(uuid) from public;
-revoke all on function private.can_invite(uuid) from public;
-grant execute on function private.can_edit(uuid) to authenticated, service_role;
-grant execute on function private.can_publish(uuid) to authenticated, service_role;
-grant execute on function private.can_invite(uuid) to authenticated, service_role;
-
--- Retire the old local starter workspace if it is still present.
-update public.workspaces
-set deleted_at = now()
-where id = 'f0000000-0000-0000-0000-000000000001'
-  and slug = 'lab'
-  and not is_personal
-  and not is_official
-  and deleted_at is null;
+revoke all on function private.can_edit(bigint) from public;
+revoke all on function private.can_publish(bigint) from public;
+revoke all on function private.can_invite(bigint) from public;
+grant execute on function private.can_edit(bigint) to authenticated, service_role;
+grant execute on function private.can_publish(bigint) to authenticated, service_role;
+grant execute on function private.can_invite(bigint) to authenticated, service_role;

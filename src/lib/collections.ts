@@ -2,12 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 
 export type CollectionOption = {
-  id: string;
+  id: number;
   name: string;
 };
 
 export type FavoriteCollection = {
-  id: string;
+  id: number;
   name: string;
   slug: string;
   description: string;
@@ -16,7 +16,7 @@ export type FavoriteCollection = {
 
 export async function getWorkspaceCollections(
   supabase: SupabaseClient<Database>,
-  workspaceId: string,
+  workspaceId: number,
 ): Promise<CollectionOption[]> {
   const { data } = await supabase
     .from("collections")
@@ -46,16 +46,16 @@ export async function getPersonalWorkspace(
 export async function getPublicSymbolCopyState(
   supabase: SupabaseClient<Database>,
   userId: string | null,
-  workspaceId: string,
-  symbolIds: string[],
+  workspaceId: number,
+  symbolIds: number[],
 ) {
   const empty = {
     canCopy: false,
     collections: [] as CollectionOption[],
-    sections: [] as { id: string; name: string; color: string | null }[],
+    sections: [] as { id: number; name: string; color: string | null }[],
     copiesByOrigin: new Map<
-      string,
-      { symbolId: string; collectionIds: string[] }
+      number,
+      { symbolId: number; collectionIds: number[] }
     >(),
   };
   if (!userId) return empty;
@@ -94,8 +94,8 @@ export async function getPublicSymbolCopyState(
   );
 
   const copiesByOrigin = new Map<
-    string,
-    { symbolId: string; collectionIds: string[] }
+    number,
+    { symbolId: number; collectionIds: number[] }
   >();
   const copyRows = copies ?? [];
   if (personal && copyRows.length > 0) {

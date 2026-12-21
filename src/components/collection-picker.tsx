@@ -27,11 +27,11 @@ function CollectionPickerDialog({
   alreadyImported,
   onClose,
 }: {
-  symbolId: string;
+  symbolId: number;
   mode: "own" | "import";
   collections: CollectionOption[];
   sections: SectionOption[];
-  initialIds: string[];
+  initialIds: number[];
   alreadyImported: boolean;
   onClose: () => void;
 }) {
@@ -73,7 +73,7 @@ function CollectionPickerDialog({
     if (!pending) onClose();
   };
 
-  const toggle = (id: string, checked: boolean) => {
+  const toggle = (id: number, checked: boolean) => {
     setSelected((current) => {
       const next = new Set(current);
       if (checked) next.add(id);
@@ -133,7 +133,7 @@ function CollectionPickerDialog({
               options={[
                 { value: "none", label: "Без раздела" },
                 ...sections.map((section) => ({
-                  value: section.id,
+                  value: String(section.id),
                   label: section.name,
                   color: section.color ?? "#a1a1aa",
                 })),
@@ -228,11 +228,11 @@ export function CollectionPickerButton({
   label,
   className = "",
 }: {
-  symbolId: string;
+  symbolId: number;
   mode: "own" | "import";
   collections: CollectionOption[];
   sections?: SectionOption[];
-  initialIds: string[];
+  initialIds: number[];
   alreadyImported?: boolean;
   variant?: "icon" | "button";
   label?: string;

@@ -2,7 +2,7 @@
 
 create table public.symbol_favorites (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  symbol_id uuid not null references public.symbols (id) on delete cascade,
+  symbol_id bigint not null references public.symbols (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (user_id, symbol_id)
 );
@@ -11,7 +11,7 @@ create index symbol_favorites_symbol_id_idx on public.symbol_favorites (symbol_i
 
 create table public.collection_stars (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  collection_id uuid not null references public.collections (id) on delete cascade,
+  collection_id bigint not null references public.collections (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (user_id, collection_id)
 );

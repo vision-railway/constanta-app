@@ -1,8 +1,8 @@
 -- RPCs and invites.
 
 create table public.workspace_invites (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id bigint primary key generated always as identity,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   email text not null,
   role public.member_role not null default 'editor',
   token_hash text not null,
@@ -62,10 +62,10 @@ grant delete on table public.workspace_invites to authenticated;
 grant all on table public.workspace_invites to service_role;
 
 create or replace function public.fork_collection(
-  p_collection_id uuid,
-  p_target_workspace_id uuid
+  p_collection_id bigint,
+  p_target_workspace_id bigint
 )
-returns uuid
+returns bigint
 language plpgsql
 security definer
 set search_path = ''
@@ -73,14 +73,14 @@ as $$
 declare
   v_user uuid := (select auth.uid());
   v_source public.collections%rowtype;
-  v_new_collection_id uuid;
+  v_new_collection_id bigint;
   v_base_slug text;
   v_slug text;
   v_suffix integer := 1;
   v_cs record;
-  v_target_symbol_id uuid;
-  v_target_section_id uuid;
-  v_target_tag_id uuid;
+  v_target_symbol_id bigint;
+  v_target_section_id bigint;
+  v_target_tag_id bigint;
   v_tag record;
 begin
   if v_user is null then
@@ -265,7 +265,7 @@ begin
 end;
 $$;
 
-create or replace function public.delete_workspace(p_workspace_id uuid)
+create or replace function public.delete_workspace(p_workspace_id bigint)
 returns void
 language plpgsql
 security definer
@@ -312,8 +312,8 @@ begin
 end;
 $$;
 
-revoke all on function public.fork_collection(uuid, uuid) from public;
-revoke all on function public.delete_workspace(uuid) from public;
+revoke all on function public.fork_collection(bigint, bigint) from public;
+revoke all on function public.delete_workspace(bigint) from public;
 
-grant execute on function public.fork_collection(uuid, uuid) to authenticated, service_role;
-grant execute on function public.delete_workspace(uuid) to authenticated, service_role;
+grant execute on function public.fork_collection(bigint, bigint) to authenticated, service_role;
+grant execute on function public.delete_workspace(bigint) to authenticated, service_role;

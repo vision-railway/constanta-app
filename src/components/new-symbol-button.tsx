@@ -10,9 +10,9 @@ export function NewSymbolButton({
   sections,
   availableTags,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   sections: SectionOption[];
-  availableTags: { id: string; name: string }[];
+  availableTags: { id: number; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
 

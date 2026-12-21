@@ -2,7 +2,7 @@
 
 drop table public.symbol_favorites;
 
-create or replace function private.can_favorite_collection(p_collection_id uuid)
+create or replace function private.can_favorite_collection(p_collection_id bigint)
 returns boolean
 language sql
 stable
@@ -34,7 +34,7 @@ create policy collection_stars_insert_own
   );
 
 create or replace function private.personal_workspace_id(p_user_id uuid)
-returns uuid
+returns bigint
 language sql
 stable
 security definer
@@ -51,22 +51,22 @@ as $$
 $$;
 
 create or replace function private.copy_symbol_to_workspace(
-  p_source_symbol_id uuid,
-  p_target_workspace_id uuid,
+  p_source_symbol_id bigint,
+  p_target_workspace_id bigint,
   p_user_id uuid
 )
-returns uuid
+returns bigint
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_source public.symbols%rowtype;
-  v_target_symbol_id uuid;
-  v_target_section_id uuid;
+  v_target_symbol_id bigint;
+  v_target_section_id bigint;
   v_source_section public.sections%rowtype;
   v_tag record;
-  v_target_tag_id uuid;
+  v_target_tag_id bigint;
 begin
   select s.*
   into v_source
@@ -183,8 +183,8 @@ end;
 $$;
 
 create or replace function private.sync_symbol_collections(
-  p_symbol_id uuid,
-  p_collection_ids uuid[]
+  p_symbol_id bigint,
+  p_collection_ids bigint[]
 )
 returns void
 language plpgsql
@@ -192,8 +192,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_workspace_id uuid;
-  v_ids uuid[];
+  v_workspace_id bigint;
+  v_ids bigint[];
   v_valid_count integer;
 begin
   select s.workspace_id
@@ -223,7 +223,7 @@ begin
       select array_agg(distinct selected.id)
       from unnest(p_collection_ids) as selected(id)
     ),
-    '{}'::uuid[]
+    '{}'::bigint[]
   );
 
   select count(*)
@@ -270,18 +270,18 @@ end;
 $$;
 
 create or replace function public.import_public_symbol(
-  p_symbol_id uuid,
-  p_collection_ids uuid[] default '{}'
+  p_symbol_id bigint,
+  p_collection_ids bigint[] default '{}'
 )
-returns uuid
+returns bigint
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
-  v_target_workspace_id uuid;
-  v_target_symbol_id uuid;
+  v_target_workspace_id bigint;
+  v_target_symbol_id bigint;
 begin
   if v_user is null then
     raise exception 'authentication required' using errcode = '28000';
@@ -312,8 +312,8 @@ end;
 $$;
 
 create or replace function public.set_symbol_collections(
-  p_symbol_id uuid,
-  p_collection_ids uuid[] default '{}'
+  p_symbol_id bigint,
+  p_collection_ids bigint[] default '{}'
 )
 returns void
 language plpgsql
@@ -330,10 +330,10 @@ end;
 $$;
 
 create or replace function public.fork_collection(
-  p_collection_id uuid,
-  p_target_workspace_id uuid
+  p_collection_id bigint,
+  p_target_workspace_id bigint
 )
-returns uuid
+returns bigint
 language plpgsql
 security definer
 set search_path = ''
@@ -341,12 +341,12 @@ as $$
 declare
   v_user uuid := (select auth.uid());
   v_source public.collections%rowtype;
-  v_new_collection_id uuid;
+  v_new_collection_id bigint;
   v_base_slug text;
   v_slug text;
   v_suffix integer := 1;
   v_cs record;
-  v_target_symbol_id uuid;
+  v_target_symbol_id bigint;
 begin
   if v_user is null then
     raise exception 'authentication required' using errcode = '28000';
@@ -435,22 +435,22 @@ begin
 end;
 $$;
 
-revoke all on function private.can_favorite_collection(uuid) from public;
+revoke all on function private.can_favorite_collection(bigint) from public;
 revoke all on function private.personal_workspace_id(uuid) from public;
-revoke all on function private.copy_symbol_to_workspace(uuid, uuid, uuid) from public;
-revoke all on function private.sync_symbol_collections(uuid, uuid[]) from public;
-revoke all on function public.import_public_symbol(uuid, uuid[]) from public;
-revoke all on function public.set_symbol_collections(uuid, uuid[]) from public;
+revoke all on function private.copy_symbol_to_workspace(bigint, bigint, uuid) from public;
+revoke all on function private.sync_symbol_collections(bigint, bigint[]) from public;
+revoke all on function public.import_public_symbol(bigint, bigint[]) from public;
+revoke all on function public.set_symbol_collections(bigint, bigint[]) from public;
 
-grant execute on function private.can_favorite_collection(uuid)
+grant execute on function private.can_favorite_collection(bigint)
   to authenticated, service_role;
 grant execute on function private.personal_workspace_id(uuid)
   to service_role;
-grant execute on function private.copy_symbol_to_workspace(uuid, uuid, uuid)
+grant execute on function private.copy_symbol_to_workspace(bigint, bigint, uuid)
   to service_role;
-grant execute on function private.sync_symbol_collections(uuid, uuid[])
+grant execute on function private.sync_symbol_collections(bigint, bigint[])
   to service_role;
-grant execute on function public.import_public_symbol(uuid, uuid[])
+grant execute on function public.import_public_symbol(bigint, bigint[])
   to authenticated, service_role;
-grant execute on function public.set_symbol_collections(uuid, uuid[])
+grant execute on function public.set_symbol_collections(bigint, bigint[])
   to authenticated, service_role;

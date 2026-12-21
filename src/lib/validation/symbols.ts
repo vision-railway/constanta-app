@@ -21,6 +21,12 @@ export const symbolKindLabels: Record<(typeof symbolKinds)[number], string> = {
 export const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function parseId(value: string) {
+  if (!/^[1-9]\d{0,15}$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 export function parseAliases(value: string) {
   return value
     .split(/[,\n]/)
@@ -59,10 +65,10 @@ export const symbolSchema = z.object({
     .max(50000, { error: "Заметки должны быть не длиннее 50 000 символов." }),
   section_id: z
     .string()
-    .refine((value) => value === "" || uuidPattern.test(value), {
+    .refine((value) => value === "" || parseId(value) !== null, {
       error: "Некорректный раздел.",
     })
-    .transform((value) => (value === "" ? null : value)),
+    .transform((value) => (value === "" ? null : Number(value))),
   aliases: z.string().refine((value) => parseAliases(value).length <= 20, {
     error: "Не более 20 синонимов.",
   }),

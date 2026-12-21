@@ -90,7 +90,7 @@ values
 
 insert into app.workspace_members (workspace_id, user_id, role)
 values (
-  '00000000-0000-0000-0000-000000000001',
+  (select id from app.workspaces where is_official and deleted_at is null),
   'f0000000-0000-0000-0000-000000000033',
   'owner'
 );
@@ -98,10 +98,11 @@ values (
 insert into app.collections (
   id, workspace_id, created_by, name, slug, description, visibility
 )
+overriding system value
 values
   (
-    'f0000000-0000-0000-0000-000000000401',
-    '00000000-0000-0000-0000-000000000001',
+    1,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'Классическая механика',
     'classical-mechanics',
@@ -109,8 +110,8 @@ values
     'public'
   ),
   (
-    'f0000000-0000-0000-0000-000000000402',
-    '00000000-0000-0000-0000-000000000001',
+    2,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'Термодинамика',
     'thermodynamics',
@@ -118,8 +119,8 @@ values
     'public'
   ),
   (
-    'f0000000-0000-0000-0000-000000000403',
-    '00000000-0000-0000-0000-000000000001',
+    3,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'Электродинамика',
     'electrodynamics',
@@ -127,8 +128,8 @@ values
     'public'
   ),
   (
-    'f0000000-0000-0000-0000-000000000404',
-    '00000000-0000-0000-0000-000000000001',
+    4,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'Квантовая динамика',
     'quantum-dynamics',
@@ -136,8 +137,8 @@ values
     'public'
   ),
   (
-    'f0000000-0000-0000-0000-000000000405',
-    '00000000-0000-0000-0000-000000000001',
+    5,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'Крупные формулы',
     'large-formulas',
@@ -149,355 +150,356 @@ values
 insert into app.symbols (
   id, workspace_id, created_by, latex, name, aliases, kind, value, unit, notes_md
 )
+overriding system value
 values
   -- Классическая механика
   (
-    'f0000000-0000-0000-0000-000000000501',
-    '00000000-0000-0000-0000-000000000001',
+    1,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{r}', 'Радиус-вектор', array['r', 'радиус-вектор'], 'variable', null, 'м', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000502',
-    '00000000-0000-0000-0000-000000000001',
+    2,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{v}', 'Скорость', array['v', 'скорость'], 'variable', null, 'м/с', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000503',
-    '00000000-0000-0000-0000-000000000001',
+    3,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{a}', 'Ускорение', array['a', 'ускорение'], 'variable', null, 'м/с²', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000504',
-    '00000000-0000-0000-0000-000000000001',
+    4,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'm', 'Масса', array['m', 'масса'], 'variable', null, 'кг', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000505',
-    '00000000-0000-0000-0000-000000000001',
+    5,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{p}', 'Импульс', array['p', 'импульс'], 'variable', null, 'кг·м/с', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000506',
-    '00000000-0000-0000-0000-000000000001',
+    6,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{F}', 'Сила', array['F', 'сила'], 'variable', null, 'Н', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000507',
-    '00000000-0000-0000-0000-000000000001',
+    7,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{L}', 'Момент импульса', array['L', 'момент импульса'], 'variable', null, 'кг·м²/с', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000508',
-    '00000000-0000-0000-0000-000000000001',
+    8,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{M}', 'Момент силы', array['M', 'момент силы'], 'variable', null, 'Н·м', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000509',
-    '00000000-0000-0000-0000-000000000001',
+    9,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'E_k', 'Кинетическая энергия', array['E_k', 'кинетическая энергия'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000510',
-    '00000000-0000-0000-0000-000000000001',
+    10,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'U', 'Потенциальная энергия', array['U', 'потенциальная энергия'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000511',
-    '00000000-0000-0000-0000-000000000001',
+    11,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'G', 'Гравитационная постоянная', array['G', 'гравитационная постоянная'], 'constant',
     '6.67430e-11', 'м³/(кг·с²)', 'Рекомендованное значение CODATA 2022.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000512',
-    '00000000-0000-0000-0000-000000000001',
+    12,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'g_n', 'Нормальное ускорение свободного падения', array['g_n', 'ускорение свободного падения'], 'constant',
     '9.80665', 'м/с²', 'Определяющее значение СИ (точное).'
   ),
   -- Термодинамика
   (
-    'f0000000-0000-0000-0000-000000000513',
-    '00000000-0000-0000-0000-000000000001',
+    13,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'T', 'Термодинамическая температура', array['T', 'температура'], 'variable', null, 'К', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000514',
-    '00000000-0000-0000-0000-000000000001',
+    14,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'p', 'Давление', array['p', 'давление'], 'variable', null, 'Па', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000515',
-    '00000000-0000-0000-0000-000000000001',
+    15,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'V', 'Объём', array['V', 'объём'], 'variable', null, 'м³', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000516',
-    '00000000-0000-0000-0000-000000000001',
+    16,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'U', 'Внутренняя энергия', array['U', 'внутренняя энергия'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000517',
-    '00000000-0000-0000-0000-000000000001',
+    17,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'H', 'Энтальпия', array['H', 'энтальпия'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000518',
-    '00000000-0000-0000-0000-000000000001',
+    18,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'S', 'Энтропия', array['S', 'энтропия'], 'variable', null, 'Дж/К', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000519',
-    '00000000-0000-0000-0000-000000000001',
+    19,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'F', 'Свободная энергия Гельмгольца', array['F', 'энергия Гельмгольца'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000520',
-    '00000000-0000-0000-0000-000000000001',
+    20,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'G', 'Свободная энергия Гиббса', array['G', 'энергия Гиббса'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000521',
-    '00000000-0000-0000-0000-000000000001',
+    21,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'Q', 'Количество теплоты', array['Q', 'теплота'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000522',
-    '00000000-0000-0000-0000-000000000001',
+    22,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'W', 'Работа', array['W', 'работа'], 'variable', null, 'Дж', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000523',
-    '00000000-0000-0000-0000-000000000001',
+    23,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'k_{\mathrm{B}}', 'Постоянная Больцмана', array['k_B', 'больцмана'], 'constant',
     '1.380649e-23', 'Дж/К', 'Определяющее значение СИ (точное).'
   ),
   (
-    'f0000000-0000-0000-0000-000000000524',
-    '00000000-0000-0000-0000-000000000001',
+    24,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'N_{\mathrm{A}}', 'Постоянная Авогадро', array['N_A', 'авогадро'], 'constant',
     '6.02214076e23', 'моль⁻¹', 'Определяющее значение СИ (точное).'
   ),
   (
-    'f0000000-0000-0000-0000-000000000525',
-    '00000000-0000-0000-0000-000000000001',
+    25,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'R', 'Универсальная газовая постоянная', array['R', 'газовая постоянная'], 'constant',
     '8.31446261815324', 'Дж/(моль·К)', 'Точное произведение N_A и k_B.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000526',
-    '00000000-0000-0000-0000-000000000001',
+    26,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\sigma', 'Постоянная Стефана — Больцмана', array['sigma', 'стефана-больцмана'], 'constant',
     '5.670374419e-8', 'Вт/(м²·К⁴)', 'Точное значение, выведенное из k_B, h и c.'
   ),
   -- Электродинамика
   (
-    'f0000000-0000-0000-0000-000000000527',
-    '00000000-0000-0000-0000-000000000001',
+    27,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{E}', 'Напряжённость электрического поля', array['E', 'электрическое поле'], 'variable', null, 'В/м', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000528',
-    '00000000-0000-0000-0000-000000000001',
+    28,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{B}', 'Магнитная индукция', array['B', 'магнитное поле'], 'variable', null, 'Тл', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000529',
-    '00000000-0000-0000-0000-000000000001',
+    29,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{D}', 'Электрическая индукция', array['D', 'электрическое смещение'], 'variable', null, 'Кл/м²', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000530',
-    '00000000-0000-0000-0000-000000000001',
+    30,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{H}', 'Напряжённость магнитного поля', array['H', 'напряжённость магнитного поля'], 'variable', null, 'А/м', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000531',
-    '00000000-0000-0000-0000-000000000001',
+    31,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'q', 'Электрический заряд', array['q', 'заряд'], 'variable', null, 'Кл', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000532',
-    '00000000-0000-0000-0000-000000000001',
+    32,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'I', 'Сила тока', array['I', 'ток'], 'variable', null, 'А', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000533',
-    '00000000-0000-0000-0000-000000000001',
+    33,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{j}', 'Плотность тока', array['j', 'плотность тока'], 'variable', null, 'А/м²', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000534',
-    '00000000-0000-0000-0000-000000000001',
+    34,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\varphi', 'Электростатический потенциал', array['phi', 'потенциал'], 'variable', null, 'В', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000535',
-    '00000000-0000-0000-0000-000000000001',
+    35,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\vec{A}', 'Векторный потенциал', array['A', 'векторный потенциал'], 'variable', null, 'Вб/м', ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000536',
-    '00000000-0000-0000-0000-000000000001',
+    36,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\varepsilon_0', 'Электрическая постоянная', array['epsilon_0', 'электрическая постоянная'], 'constant',
     '8.8541878188e-12', 'Ф/м', 'Рекомендованное значение CODATA 2022.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000537',
-    '00000000-0000-0000-0000-000000000001',
+    37,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\mu_0', 'Магнитная постоянная', array['mu_0', 'магнитная постоянная'], 'constant',
     '1.25663706127e-6', 'Гн/м', 'Рекомендованное значение CODATA 2022.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000538',
-    '00000000-0000-0000-0000-000000000001',
+    38,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'c', 'Скорость света в вакууме', array['c', 'скорость света'], 'constant',
     '299792458', 'м/с', 'Определяющее значение СИ (точное).'
   ),
   (
-    'f0000000-0000-0000-0000-000000000539',
-    '00000000-0000-0000-0000-000000000001',
+    39,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'e', 'Элементарный электрический заряд', array['e', 'заряд электрона'], 'constant',
     '1.602176634e-19', 'Кл', 'Определяющее значение СИ (точное).'
   ),
   -- Квантовая динамика
   (
-    'f0000000-0000-0000-0000-000000000540',
-    '00000000-0000-0000-0000-000000000001',
+    40,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\psi', 'Волновая функция', array['psi', 'волновая функция'], 'variable', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000541',
-    '00000000-0000-0000-0000-000000000001',
+    41,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{H}', 'Оператор Гамильтона', array['H_hat', 'гамильтониан'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000542',
-    '00000000-0000-0000-0000-000000000001',
+    42,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{p}', 'Оператор импульса', array['p_hat', 'оператор импульса'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000543',
-    '00000000-0000-0000-0000-000000000001',
+    43,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{x}', 'Оператор координаты', array['x_hat', 'оператор координаты'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000544',
-    '00000000-0000-0000-0000-000000000001',
+    44,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '[\hat{A},\hat{B}]', 'Коммутатор операторов', array['коммутатор'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000545',
-    '00000000-0000-0000-0000-000000000001',
+    45,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'h', 'Постоянная Планка', array['h', 'планка'], 'constant',
     '6.62607015e-34', 'Дж·с', 'Определяющее значение СИ (точное).'
   ),
   (
-    'f0000000-0000-0000-0000-000000000546',
-    '00000000-0000-0000-0000-000000000001',
+    46,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hbar', 'Приведённая постоянная Планка', array['hbar', 'приведённая постоянная планка'], 'constant',
     '1.054571817e-34', 'Дж·с', 'Точное значение h/(2π).'
   ),
   (
-    'f0000000-0000-0000-0000-000000000547',
-    '00000000-0000-0000-0000-000000000001',
+    47,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{U}(t)', 'Оператор эволюции', array['U_hat', 'оператор эволюции'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000548',
-    '00000000-0000-0000-0000-000000000001',
+    48,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{\rho}', 'Оператор плотности', array['rho_hat', 'матрица плотности'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000549',
-    '00000000-0000-0000-0000-000000000001',
+    49,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{L}', 'Оператор момента импульса', array['L_hat', 'оператор момента импульса'], 'operator', null, null, ''
   ),
   (
-    'f0000000-0000-0000-0000-000000000550',
-    '00000000-0000-0000-0000-000000000001',
+    50,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\hat{S}', 'Оператор спина', array['S_hat', 'оператор спина'], 'operator', null, null, ''
   ),
   -- Крупные формулы
   (
-    'f0000000-0000-0000-0000-000000000551',
-    '00000000-0000-0000-0000-000000000001',
+    51,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'i\hbar\frac{\partial}{\partial t}\Psi(\mathbf{r},t)=\left[-\frac{\hbar^2}{2m}\nabla^2+V(\mathbf{r},t)\right]\Psi(\mathbf{r},t)',
     'Уравнение Шрёдингера', array['уравнение шредингера'], 'other', null, null, 'Широкая формула с дробью и скобками.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000552',
-    '00000000-0000-0000-0000-000000000001',
+    52,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     'G_{\mu\nu}+\Lambda g_{\mu\nu}=\frac{8\pi G}{c^4}T_{\mu\nu}',
     'Уравнение Эйнштейна', array['уравнение ото', 'уравнение эйнштейна'], 'other', null, null, 'Формула с тензорными индексами и дробью.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000553',
-    '00000000-0000-0000-0000-000000000001',
+    53,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\oint_{\partial V}\mathbf{E}\cdot d\mathbf{A}=\frac{1}{\varepsilon_0}\int_V\rho\,dV',
     'Теорема Гаусса', array['закон гаусса', 'теорема гаусса'], 'other', null, null, 'Интегралы и дробь.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000554',
-    '00000000-0000-0000-0000-000000000001',
+    54,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\zeta(s)=\sum_{n=1}^{\infty}\frac{1}{n^s}=\prod_{p}\frac{1}{1-p^{-s}}',
     'Дзета-функция Римана', array['дзета-функция', 'ряд дирихле'], 'other', null, null, 'Сумма и произведение с дробями.'
   ),
   (
-    'f0000000-0000-0000-0000-000000000555',
-    '00000000-0000-0000-0000-000000000001',
+    55,
+    (select id from app.workspaces where is_official and deleted_at is null),
     'f0000000-0000-0000-0000-000000000033',
     '\cfrac{1}{1+\cfrac{x}{1+\cfrac{x^2}{1+\cfrac{x^3}{1+\cdots}}}}',
     'Цепная дробь', array['цепная дробь', 'многоэтажная дробь'], 'other', null, null, 'Высокая многоэтажная дробь.'
@@ -508,59 +510,62 @@ insert into app.collection_symbols (
   workspace_id, collection_id, symbol_id, position
 )
 values
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000501', 0),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000502', 1),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000503', 2),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000504', 3),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000505', 4),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000506', 5),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000507', 6),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000508', 7),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000509', 8),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000510', 9),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000511', 10),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000401', 'f0000000-0000-0000-0000-000000000512', 11),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000513', 0),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000514', 1),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000515', 2),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000516', 3),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000517', 4),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000518', 5),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000519', 6),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000520', 7),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000521', 8),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000522', 9),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000523', 10),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000524', 11),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000525', 12),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000402', 'f0000000-0000-0000-0000-000000000526', 13),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000527', 0),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000528', 1),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000529', 2),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000530', 3),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000531', 4),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000532', 5),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000533', 6),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000534', 7),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000535', 8),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000536', 9),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000537', 10),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000538', 11),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000403', 'f0000000-0000-0000-0000-000000000539', 12),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000540', 0),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000541', 1),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000542', 2),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000543', 3),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000544', 4),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000545', 5),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000546', 6),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000547', 7),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000548', 8),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000549', 9),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000404', 'f0000000-0000-0000-0000-000000000550', 10),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000405', 'f0000000-0000-0000-0000-000000000551', 0),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000405', 'f0000000-0000-0000-0000-000000000552', 1),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000405', 'f0000000-0000-0000-0000-000000000553', 2),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000405', 'f0000000-0000-0000-0000-000000000554', 3),
-  ('00000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000405', 'f0000000-0000-0000-0000-000000000555', 4)
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 1, 0),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 2, 1),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 3, 2),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 4, 3),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 5, 4),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 6, 5),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 7, 6),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 8, 7),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 9, 8),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 10, 9),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 11, 10),
+  ((select id from app.workspaces where is_official and deleted_at is null), 1, 12, 11),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 13, 0),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 14, 1),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 15, 2),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 16, 3),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 17, 4),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 18, 5),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 19, 6),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 20, 7),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 21, 8),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 22, 9),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 23, 10),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 24, 11),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 25, 12),
+  ((select id from app.workspaces where is_official and deleted_at is null), 2, 26, 13),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 27, 0),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 28, 1),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 29, 2),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 30, 3),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 31, 4),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 32, 5),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 33, 6),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 34, 7),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 35, 8),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 36, 9),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 37, 10),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 38, 11),
+  ((select id from app.workspaces where is_official and deleted_at is null), 3, 39, 12),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 40, 0),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 41, 1),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 42, 2),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 43, 3),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 44, 4),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 45, 5),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 46, 6),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 47, 7),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 48, 8),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 49, 9),
+  ((select id from app.workspaces where is_official and deleted_at is null), 4, 50, 10),
+  ((select id from app.workspaces where is_official and deleted_at is null), 5, 51, 0),
+  ((select id from app.workspaces where is_official and deleted_at is null), 5, 52, 1),
+  ((select id from app.workspaces where is_official and deleted_at is null), 5, 53, 2),
+  ((select id from app.workspaces where is_official and deleted_at is null), 5, 54, 3),
+  ((select id from app.workspaces where is_official and deleted_at is null), 5, 55, 4)
 on conflict (collection_id, symbol_id) do nothing;
+
+select setval(pg_get_serial_sequence('app.collections', 'id'), (select max(id) from app.collections));
+select setval(pg_get_serial_sequence('app.symbols', 'id'), (select max(id) from app.symbols));

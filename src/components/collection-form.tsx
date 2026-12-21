@@ -33,7 +33,7 @@ const publishConfirm =
   "Названия, LaTeX и заметки символов этой коллекции станут видны всем, включая незалогиненных. Продолжить?";
 
 export type CollectionFormData = {
-  id: string;
+  id: number;
   name: string;
   description: string;
   visibility: "private" | "public";
@@ -45,7 +45,7 @@ function CollectionFields({
   isPrivate,
   onPrivateChange,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   collection?: CollectionFormData;
   isPrivate: boolean;
   onPrivateChange: (value: boolean) => void;
@@ -115,7 +115,7 @@ function CollectionFields({
   );
 }
 
-export function CollectionForm({ workspaceId }: { workspaceId: string }) {
+export function CollectionForm({ workspaceId }: { workspaceId: number }) {
   const [state, formAction, pending] = useActionState<
     CollectionFormState,
     FormData
@@ -152,7 +152,7 @@ function CollectionEditDialog({
   collection,
   onClose,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   collection: CollectionFormData;
   onClose: () => void;
 }) {
@@ -233,7 +233,7 @@ function CollectionDeleteDialog({
   collection,
   onClose,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   collection: CollectionFormData;
   onClose: () => void;
 }) {
@@ -310,7 +310,7 @@ export function CollectionActions({
   workspaceId,
   collection,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   collection: CollectionFormData;
 }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);

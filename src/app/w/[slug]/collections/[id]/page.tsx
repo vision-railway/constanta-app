@@ -10,6 +10,7 @@ import {
 } from "@/components/collection-symbol-list";
 import { parseCollectionSymbolFilters } from "@/lib/collection-symbol-filters";
 import { getWorkspaceCollections } from "@/lib/collections";
+import { parseId } from "@/lib/validation/symbols";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function CollectionPage({
@@ -35,6 +36,8 @@ async function CollectionContent({
 }: Pick<PageProps<"/w/[slug]/collections/[id]">, "params" | "searchParams">) {
   await io();
   const { slug, id } = await params;
+  const collectionId = parseId(id);
+  if (collectionId === null) notFound();
   const initialFilters = parseCollectionSymbolFilters(await searchParams);
   const { supabase, userId, workspace, canEdit } =
     await getWorkspaceContext(slug);
@@ -51,7 +54,7 @@ async function CollectionContent({
     supabase
       .from("collections")
       .select("id, name, slug, description, visibility")
-      .eq("id", id)
+      .eq("id", collectionId)
       .eq("workspace_id", workspace.id)
       .is("deleted_at", null)
       .maybeSingle(),
@@ -60,7 +63,7 @@ async function CollectionContent({
       .select(
         "symbol_id, position, symbols(id, latex, name, aliases, kind, value, unit, notes_md, section_id, created_at, updated_at, deleted_at, sections(name, color), symbol_tags(tags(name)))",
       )
-      .eq("collection_id", id)
+      .eq("collection_id", collectionId)
       .eq("workspace_id", workspace.id)
       .order("position", { ascending: true }),
     supabase
@@ -115,7 +118,7 @@ async function CollectionContent({
       },
     ];
   });
-  const collectionIdsBySymbol: Record<string, string[]> = {};
+  const collectionIdsBySymbol: Record<number, number[]> = {};
   for (const link of links ?? []) {
     const ids = collectionIdsBySymbol[link.symbol_id] ?? [];
     ids.push(link.collection_id);

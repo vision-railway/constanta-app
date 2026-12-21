@@ -9,11 +9,7 @@ import {
   searchWorkspaceSymbols,
 } from "@/lib/symbol-search";
 import { uniqueSlug } from "@/lib/unique-slug";
-import {
-  parseAliases,
-  symbolSchema,
-  uuidPattern,
-} from "@/lib/validation/symbols";
+import { parseAliases, parseId, symbolSchema } from "@/lib/validation/symbols";
 import { getEditableContext, getString } from "@/lib/workspace-access";
 import { getWorkspaceContext } from "@/lib/workspaces";
 import type { Database } from "@/types/database";
@@ -88,9 +84,9 @@ function parseSymbolForm(formData: FormData) {
 
 async function resolveTagIds(
   supabase: SupabaseClient<Database>,
-  workspaceId: string,
+  workspaceId: number,
   names: string[],
-): Promise<{ ids: string[] } | { error: string }> {
+): Promise<{ ids: number[] } | { error: string }> {
   const unique = new Map<string, string>();
   for (const name of names) {
     const key = name.toLowerCase();
@@ -109,7 +105,7 @@ async function resolveTagIds(
     return { error: "Не удалось сохранить теги." };
   }
 
-  const byName = new Map(
+  const byName = new Map<string, number>(
     (existing ?? []).map((tag) => [tag.name.toLowerCase(), tag.id]),
   );
 
@@ -144,15 +140,15 @@ async function resolveTagIds(
   return {
     ids: [...unique.keys()]
       .map((key) => byName.get(key))
-      .filter((id): id is string => Boolean(id)),
+      .filter((id): id is number => id !== undefined),
   };
 }
 
 async function saveTagIds(
   supabase: SupabaseClient<Database>,
-  workspaceId: string,
-  symbolId: string,
-  tagIds: string[],
+  workspaceId: number,
+  symbolId: number,
+  tagIds: number[],
 ) {
   const { error: deleteError } = await supabase
     .from("symbol_tags")
@@ -239,8 +235,8 @@ export async function updateSymbol(
     return { errors: z.flattenError(parsed.error).fieldErrors };
   }
 
-  const symbolId = getString(formData, "symbol_id");
-  if (!uuidPattern.test(symbolId)) {
+  const symbolId = parseId(getString(formData, "symbol_id"));
+  if (symbolId === null) {
     return { message: "Символ не найден." };
   }
 
@@ -292,8 +288,8 @@ export async function deleteSymbol(
   _prevState: SymbolFormState,
   formData: FormData,
 ): Promise<SymbolFormState> {
-  const symbolId = getString(formData, "symbol_id");
-  if (!uuidPattern.test(symbolId)) {
+  const symbolId = parseId(getString(formData, "symbol_id"));
+  if (symbolId === null) {
     return { message: "Символ не найден." };
   }
 

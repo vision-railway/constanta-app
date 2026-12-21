@@ -18,15 +18,15 @@ alter table public.collections set schema app;
 alter table public.collection_symbols set schema app;
 alter table public.collection_stars set schema app;
 
-alter function public.accept_workspace_invite(uuid) set schema app;
-alter function public.delete_workspace(uuid) set schema app;
-alter function public.fork_collection(uuid, uuid) set schema app;
-alter function public.import_public_symbol(uuid, uuid[], uuid) set schema app;
+alter function public.accept_workspace_invite(bigint) set schema app;
+alter function public.delete_workspace(bigint) set schema app;
+alter function public.fork_collection(bigint, bigint) set schema app;
+alter function public.import_public_symbol(bigint, bigint[], bigint) set schema app;
 alter function public.search_workspace_symbols(
-  uuid, text, text[], text[], text[], boolean, boolean, boolean, boolean,
+  bigint, text, text[], text[], text[], boolean, boolean, boolean, boolean,
   text, text, integer, integer
 ) set schema app;
-alter function public.set_symbol_collections(uuid, uuid[]) set schema app;
+alter function public.set_symbol_collections(bigint, bigint[]) set schema app;
 
 revoke all on schema app from public;
 grant usage on schema app to anon, authenticated, service_role;

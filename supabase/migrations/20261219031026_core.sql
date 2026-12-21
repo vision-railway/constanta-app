@@ -40,7 +40,7 @@ create table public.profiles (
 );
 
 create table public.workspaces (
-  id uuid primary key default gen_random_uuid(),
+  id bigint primary key generated always as identity,
   name text not null,
   slug text not null,
   is_personal boolean not null default false,
@@ -68,7 +68,7 @@ create unique index workspaces_slug_active_uidx
 create index workspaces_created_by_idx on public.workspaces (created_by);
 
 create table public.workspace_members (
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   role public.member_role not null default 'editor',
   created_at timestamptz not null default now(),
@@ -86,7 +86,7 @@ create trigger workspaces_set_updated_at
   for each row execute function private.set_updated_at();
 
 create or replace function private.is_member(
-  p_workspace_id uuid,
+  p_workspace_id bigint,
   p_min_role public.member_role default 'viewer'
 )
 returns boolean
@@ -110,7 +110,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_edit(p_workspace_id uuid)
+create or replace function private.can_edit(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -127,7 +127,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_manage(p_workspace_id uuid)
+create or replace function private.can_manage(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -144,7 +144,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_publish(p_workspace_id uuid)
+create or replace function private.can_publish(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -343,8 +343,8 @@ create trigger on_auth_user_deleting
   for each row execute function private.handle_user_deleted();
 
 -- The official workspace is managed only by service_role / migrations.
-insert into public.workspaces (id, name, slug, is_official, is_personal, created_by)
-values ('00000000-0000-0000-0000-000000000001', 'Constanta', 'official', true, false, null);
+insert into public.workspaces (name, slug, is_official, is_personal, created_by)
+values ('Constanta', 'official', true, false, null);
 
 -- RLS: profiles
 alter table public.profiles enable row level security;
@@ -429,10 +429,10 @@ grant delete on table public.workspace_members to authenticated;
 grant all on table public.profiles, public.workspaces, public.workspace_members to service_role;
 
 revoke all on function private.set_updated_at() from public;
-revoke all on function private.is_member(uuid, public.member_role) from public;
-revoke all on function private.can_edit(uuid) from public;
-revoke all on function private.can_manage(uuid) from public;
-revoke all on function private.can_publish(uuid) from public;
+revoke all on function private.is_member(bigint, public.member_role) from public;
+revoke all on function private.can_edit(bigint) from public;
+revoke all on function private.can_manage(bigint) from public;
+revoke all on function private.can_publish(bigint) from public;
 revoke all on function private.add_workspace_owner() from public;
 revoke all on function private.enforce_workspace_immutability() from public;
 revoke all on function private.protect_last_owner() from public;
@@ -440,10 +440,10 @@ revoke all on function private.handle_new_user() from public;
 revoke all on function private.handle_user_deleted() from public;
 
 grant execute on function private.set_updated_at() to anon, authenticated, service_role;
-grant execute on function private.is_member(uuid, public.member_role) to anon, authenticated, service_role;
-grant execute on function private.can_edit(uuid) to authenticated, service_role;
-grant execute on function private.can_manage(uuid) to authenticated, service_role;
-grant execute on function private.can_publish(uuid) to authenticated, service_role;
+grant execute on function private.is_member(bigint, public.member_role) to anon, authenticated, service_role;
+grant execute on function private.can_edit(bigint) to authenticated, service_role;
+grant execute on function private.can_manage(bigint) to authenticated, service_role;
+grant execute on function private.can_publish(bigint) to authenticated, service_role;
 grant execute on function private.add_workspace_owner() to authenticated, service_role;
 grant execute on function private.enforce_workspace_immutability() to authenticated, service_role;
 grant execute on function private.protect_last_owner() to authenticated, service_role;

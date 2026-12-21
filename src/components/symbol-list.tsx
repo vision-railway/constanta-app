@@ -8,7 +8,7 @@ import {
 } from "@/components/symbol-card";
 import type { SymbolViewMode } from "@/lib/symbol-display";
 
-export type SymbolListItem = CardSymbol & { id: string };
+export type SymbolListItem = CardSymbol & { id: number };
 
 export function SymbolList<T extends SymbolListItem>({
   symbols,

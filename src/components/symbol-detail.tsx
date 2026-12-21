@@ -9,7 +9,7 @@ import type { CollectionOption } from "@/lib/collections";
 import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
 
 export type SymbolDetailSymbol = {
-  id: string;
+  id: number;
   latex: string;
   name: string;
   aliases: string[];
@@ -32,11 +32,11 @@ export function SymbolDetail({
   onDeleted,
 }: {
   symbol: SymbolDetailSymbol;
-  workspaceId?: string;
+  workspaceId?: number;
   canEdit?: boolean;
   actions?: ReactNode;
   collections?: CollectionOption[];
-  collectionIds?: string[];
+  collectionIds?: number[];
   onEdit?: () => void;
   onDeleted?: () => void;
 }) {

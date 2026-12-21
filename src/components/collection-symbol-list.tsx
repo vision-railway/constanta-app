@@ -17,7 +17,7 @@ import type { CollectionSymbolFilters } from "@/lib/collection-symbol-filters";
 import type { CollectionOption } from "@/lib/collections";
 
 export type CollectionSymbolRow = CollectionBrowserSymbol & {
-  section_id: string | null;
+  section_id: number | null;
 };
 
 export function CollectionSymbolList({
@@ -31,17 +31,17 @@ export function CollectionSymbolList({
   availableTags,
   initialFilters,
 }: {
-  workspaceId: string;
-  collectionId: string;
+  workspaceId: number;
+  collectionId: number;
   canEdit: boolean;
   symbols: CollectionSymbolRow[];
   collections: CollectionOption[];
-  collectionIdsBySymbol: Record<string, string[]>;
+  collectionIdsBySymbol: Record<number, number[]>;
   sections: SectionOption[];
-  availableTags: { id: string; name: string }[];
+  availableTags: { id: number; name: string }[];
   initialFilters: CollectionSymbolFilters;
 }) {
-  const [editSymbolId, setEditSymbolId] = useState<string | null>(null);
+  const [editSymbolId, setEditSymbolId] = useState<number | null>(null);
   const editSource = editSymbolId
     ? symbols.find((symbol) => symbol.id === editSymbolId)
     : undefined;
@@ -54,7 +54,7 @@ export function CollectionSymbolList({
         value: editSource.value ?? "",
         unit: editSource.unit ?? "",
         notes_md: editSource.notes_md,
-        section_id: editSource.section_id ?? "",
+        section_id: editSource.section_id?.toString() ?? "",
         aliases: editSource.aliases.join(", "),
         tagNames: editSource.tags,
       }

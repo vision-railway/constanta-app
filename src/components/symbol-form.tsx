@@ -36,7 +36,7 @@ type Values = {
 };
 
 export type SymbolFormSymbol = {
-  id: string;
+  id: number;
   name: string;
   latex: string;
   kind: string;
@@ -59,9 +59,9 @@ export function SymbolForm({
   onCancel,
   onSuccess,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   sections: SectionOption[];
-  availableTags: { id: string; name: string }[];
+  availableTags: { id: number; name: string }[];
   symbol?: SymbolFormSymbol;
   onCancel?: () => void;
   onSuccess?: () => void;
@@ -235,7 +235,7 @@ export function SymbolForm({
             options={[
               { value: "", label: "Без раздела" },
               ...sections.map((section) => ({
-                value: section.id,
+                value: String(section.id),
                 label: section.name,
                 color: section.color ?? "#a1a1aa",
               })),

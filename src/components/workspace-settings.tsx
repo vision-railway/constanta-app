@@ -25,7 +25,7 @@ export type WorkspaceSettingsMember = {
 };
 
 export type WorkspaceSettingsInvite = {
-  id: string;
+  id: number;
   username: string;
   role: MemberRole;
 };
@@ -55,7 +55,7 @@ function SettingsForm({
   workspace,
 }: {
   workspace: {
-    id: string;
+    id: number;
     name: string;
     editors_can_publish: boolean;
   };
@@ -121,7 +121,7 @@ function MemberRow({
   canManage,
   isSelf,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   member: WorkspaceSettingsMember;
   canManage: boolean;
   isSelf: boolean;
@@ -234,7 +234,7 @@ function MemberRow({
   );
 }
 
-function InviteForm({ workspaceId }: { workspaceId: string }) {
+function InviteForm({ workspaceId }: { workspaceId: number }) {
   const [state, formAction, pending] = useActionState<
     WorkspaceActionState,
     FormData
@@ -299,7 +299,7 @@ function InviteRow({
   workspaceId,
   invite,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   invite: WorkspaceSettingsInvite;
 }) {
   const [state, formAction, pending] = useActionState<
@@ -349,7 +349,7 @@ function LeaveForm({
   disabled,
   disabledReason,
 }: {
-  workspaceId: string;
+  workspaceId: number;
   disabled: boolean;
   disabledReason?: string;
 }) {
@@ -400,7 +400,7 @@ export function WorkspaceSettings({
   invites,
 }: {
   workspace: {
-    id: string;
+    id: number;
     name: string;
     editors_can_publish: boolean;
   };

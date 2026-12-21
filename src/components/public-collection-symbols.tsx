@@ -14,7 +14,7 @@ export type PublicCollectionSymbol = SymbolListItem & {
   created_at: string;
   updated_at: string;
   position: number;
-  initialCollectionIds: string[];
+  initialCollectionIds: number[];
   alreadyImported: boolean;
 };
 

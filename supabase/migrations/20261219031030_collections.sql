@@ -1,15 +1,15 @@
 -- Collections: named symbol sets, live public links and public read access.
 
 create table public.collections (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  id bigint primary key generated always as identity,
+  workspace_id bigint not null references public.workspaces (id) on delete cascade,
   created_by uuid default auth.uid() references auth.users (id) on delete set null,
   name text not null,
   slug text not null,
   description text not null default '',
   visibility public.collection_visibility not null default 'private',
   is_official boolean not null default false,
-  forked_from uuid references public.collections (id) on delete set null,
+  forked_from bigint references public.collections (id) on delete set null,
   published_by uuid references auth.users (id) on delete set null,
   published_at timestamptz,
   created_at timestamptz not null default now(),
@@ -38,9 +38,9 @@ create index collections_published_by_idx on public.collections (published_by);
 create index collections_forked_from_idx on public.collections (forked_from);
 
 create table public.collection_symbols (
-  workspace_id uuid not null,
-  collection_id uuid not null,
-  symbol_id uuid not null,
+  workspace_id bigint not null,
+  collection_id bigint not null,
+  symbol_id bigint not null,
   position integer not null default 0,
   added_at timestamptz not null default now(),
   primary key (collection_id, symbol_id),
@@ -62,7 +62,7 @@ create trigger collections_set_updated_at
   before update on public.collections
   for each row execute function private.set_updated_at();
 
-create or replace function private.collection_is_public(p_collection_id uuid)
+create or replace function private.collection_is_public(p_collection_id bigint)
 returns boolean
 language sql
 stable
@@ -80,7 +80,7 @@ as $$
   );
 $$;
 
-create or replace function private.symbol_is_public(p_symbol_id uuid)
+create or replace function private.symbol_is_public(p_symbol_id bigint)
 returns boolean
 language sql
 stable
@@ -101,7 +101,7 @@ as $$
   );
 $$;
 
-create or replace function private.section_is_public(p_section_id uuid)
+create or replace function private.section_is_public(p_section_id bigint)
 returns boolean
 language sql
 stable
@@ -117,7 +117,7 @@ as $$
   );
 $$;
 
-create or replace function private.tag_is_public(p_tag_id uuid)
+create or replace function private.tag_is_public(p_tag_id bigint)
 returns boolean
 language sql
 stable
@@ -134,7 +134,7 @@ as $$
   );
 $$;
 
-create or replace function private.workspace_is_public(p_workspace_id uuid)
+create or replace function private.workspace_is_public(p_workspace_id bigint)
 returns boolean
 language sql
 stable
@@ -152,7 +152,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_write_collection(p_collection_id uuid)
+create or replace function private.can_write_collection(p_collection_id bigint)
 returns boolean
 language sql
 stable
@@ -169,7 +169,7 @@ as $$
   );
 $$;
 
-create or replace function private.can_read_collection(p_collection_id uuid)
+create or replace function private.can_read_collection(p_collection_id bigint)
 returns boolean
 language sql
 stable
@@ -421,22 +421,22 @@ grant delete on table public.collection_symbols to authenticated;
 
 grant all on table public.collections, public.collection_symbols to service_role;
 
-revoke all on function private.collection_is_public(uuid) from public;
-revoke all on function private.symbol_is_public(uuid) from public;
-revoke all on function private.section_is_public(uuid) from public;
-revoke all on function private.tag_is_public(uuid) from public;
-revoke all on function private.workspace_is_public(uuid) from public;
-revoke all on function private.can_write_collection(uuid) from public;
-revoke all on function private.can_read_collection(uuid) from public;
+revoke all on function private.collection_is_public(bigint) from public;
+revoke all on function private.symbol_is_public(bigint) from public;
+revoke all on function private.section_is_public(bigint) from public;
+revoke all on function private.tag_is_public(bigint) from public;
+revoke all on function private.workspace_is_public(bigint) from public;
+revoke all on function private.can_write_collection(bigint) from public;
+revoke all on function private.can_read_collection(bigint) from public;
 revoke all on function private.enforce_collection_flags() from public;
 revoke all on function private.enforce_collection_symbols_limit() from public;
 
-grant execute on function private.collection_is_public(uuid) to anon, authenticated, service_role;
-grant execute on function private.symbol_is_public(uuid) to anon, authenticated, service_role;
-grant execute on function private.section_is_public(uuid) to anon, authenticated, service_role;
-grant execute on function private.tag_is_public(uuid) to anon, authenticated, service_role;
-grant execute on function private.workspace_is_public(uuid) to anon, authenticated, service_role;
-grant execute on function private.can_write_collection(uuid) to authenticated, service_role;
-grant execute on function private.can_read_collection(uuid) to authenticated, service_role;
+grant execute on function private.collection_is_public(bigint) to anon, authenticated, service_role;
+grant execute on function private.symbol_is_public(bigint) to anon, authenticated, service_role;
+grant execute on function private.section_is_public(bigint) to anon, authenticated, service_role;
+grant execute on function private.tag_is_public(bigint) to anon, authenticated, service_role;
+grant execute on function private.workspace_is_public(bigint) to anon, authenticated, service_role;
+grant execute on function private.can_write_collection(bigint) to authenticated, service_role;
+grant execute on function private.can_read_collection(bigint) to authenticated, service_role;
 grant execute on function private.enforce_collection_flags() to authenticated, service_role;
 grant execute on function private.enforce_collection_symbols_limit() to authenticated, service_role;

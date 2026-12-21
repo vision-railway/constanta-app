@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { slugify } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
-import { uuidPattern } from "@/lib/validation/symbols";
+import { parseId, uuidPattern } from "@/lib/validation/symbols";
 import { getManageableContext, getString } from "@/lib/workspace-access";
 
 export type WorkspaceFormState =
@@ -176,8 +176,8 @@ export async function cancelInvite(
   );
   if ("error" in context) return { error: context.error };
 
-  const inviteId = getString(formData, "invite_id");
-  if (!uuidPattern.test(inviteId)) {
+  const inviteId = parseId(getString(formData, "invite_id"));
+  if (inviteId === null) {
     return { error: "Приглашение не найдено." };
   }
 
@@ -199,8 +199,8 @@ export async function respondInvite(
   _prev: WorkspaceActionState,
   formData: FormData,
 ): Promise<WorkspaceActionState> {
-  const inviteId = getString(formData, "invite_id");
-  if (!uuidPattern.test(inviteId)) {
+  const inviteId = parseId(getString(formData, "invite_id"));
+  if (inviteId === null) {
     return { error: "Приглашение не найдено." };
   }
 
@@ -306,8 +306,8 @@ export async function leaveWorkspace(
   _prev: WorkspaceActionState,
   formData: FormData,
 ): Promise<WorkspaceActionState> {
-  const workspaceId = getString(formData, "workspace_id");
-  if (!uuidPattern.test(workspaceId)) {
+  const workspaceId = parseId(getString(formData, "workspace_id"));
+  if (workspaceId === null) {
     return { error: "Пространство не найдено." };
   }
 

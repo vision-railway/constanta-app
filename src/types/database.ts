@@ -11,18 +11,18 @@ export type Database = {
     Tables: {
       collection_stars: {
         Row: {
-          collection_id: string;
+          collection_id: number;
           created_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          collection_id: string;
+          collection_id: number;
           created_at?: string;
           user_id?: string;
         };
         Update: {
-          collection_id?: string;
+          collection_id?: number;
           created_at?: string;
           user_id?: string;
         };
@@ -39,25 +39,25 @@ export type Database = {
       collection_symbols: {
         Row: {
           added_at: string;
-          collection_id: string;
+          collection_id: number;
           position: number;
-          symbol_id: string;
-          workspace_id: string;
+          symbol_id: number;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
           added_at?: string;
-          collection_id: string;
+          collection_id: number;
           position?: number;
-          symbol_id: string;
-          workspace_id: string;
+          symbol_id: number;
+          workspace_id: number;
         };
         Update: {
           added_at?: string;
-          collection_id?: string;
+          collection_id?: number;
           position?: number;
-          symbol_id?: string;
-          workspace_id?: string;
+          symbol_id?: number;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -82,8 +82,8 @@ export type Database = {
           created_by: string | null;
           deleted_at: string | null;
           description: string;
-          forked_from: string | null;
-          id: string;
+          forked_from: number | null;
+          id: number;
           is_official: boolean;
           name: string;
           published_at: string | null;
@@ -91,7 +91,7 @@ export type Database = {
           slug: string;
           updated_at: string;
           visibility: Database["app"]["Enums"]["collection_visibility"];
-          workspace_id: string;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
@@ -99,8 +99,8 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           description?: string;
-          forked_from?: string | null;
-          id?: string;
+          forked_from?: number | null;
+          id?: never;
           is_official?: boolean;
           name: string;
           published_at?: string | null;
@@ -108,15 +108,15 @@ export type Database = {
           slug: string;
           updated_at?: string;
           visibility?: Database["app"]["Enums"]["collection_visibility"];
-          workspace_id: string;
+          workspace_id: number;
         };
         Update: {
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
           description?: string;
-          forked_from?: string | null;
-          id?: string;
+          forked_from?: number | null;
+          id?: never;
           is_official?: boolean;
           name?: string;
           published_at?: string | null;
@@ -124,7 +124,7 @@ export type Database = {
           slug?: string;
           updated_at?: string;
           visibility?: Database["app"]["Enums"]["collection_visibility"];
-          workspace_id?: string;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -181,33 +181,33 @@ export type Database = {
         Row: {
           color: string | null;
           created_at: string;
-          id: string;
+          id: number;
           name: string;
           position: number;
           slug: string;
           updated_at: string;
-          workspace_id: string;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
           color?: string | null;
           created_at?: string;
-          id?: string;
+          id?: never;
           name: string;
           position?: number;
           slug: string;
           updated_at?: string;
-          workspace_id: string;
+          workspace_id: number;
         };
         Update: {
           color?: string | null;
           created_at?: string;
-          id?: string;
+          id?: never;
           name?: string;
           position?: number;
           slug?: string;
           updated_at?: string;
-          workspace_id?: string;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -221,20 +221,20 @@ export type Database = {
       };
       symbol_tags: {
         Row: {
-          symbol_id: string;
-          tag_id: string;
-          workspace_id: string;
+          symbol_id: number;
+          tag_id: number;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
-          symbol_id: string;
-          tag_id: string;
-          workspace_id: string;
+          symbol_id: number;
+          tag_id: number;
+          workspace_id: number;
         };
         Update: {
-          symbol_id?: string;
-          tag_id?: string;
-          workspace_id?: string;
+          symbol_id?: number;
+          tag_id?: number;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -259,18 +259,18 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           deleted_at: string | null;
-          id: string;
+          id: number;
           kind: Database["app"]["Enums"]["symbol_kind"] | null;
           latex: string;
           metadata: NonNullable<Json>;
           name: string;
           notes_md: string;
-          origin_symbol_id: string | null;
-          section_id: string | null;
+          origin_symbol_id: number | null;
+          section_id: number | null;
           unit: string | null;
           updated_at: string;
           value: string | null;
-          workspace_id: string;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
@@ -278,36 +278,36 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
-          id?: string;
+          id?: never;
           kind?: Database["app"]["Enums"]["symbol_kind"] | null;
           latex: string;
           metadata?: NonNullable<Json>;
           name: string;
           notes_md?: string;
-          origin_symbol_id?: string | null;
-          section_id?: string | null;
+          origin_symbol_id?: number | null;
+          section_id?: number | null;
           unit?: string | null;
           updated_at?: string;
           value?: string | null;
-          workspace_id: string;
+          workspace_id: number;
         };
         Update: {
           aliases?: string[];
           created_at?: string;
           created_by?: string | null;
           deleted_at?: string | null;
-          id?: string;
+          id?: never;
           kind?: Database["app"]["Enums"]["symbol_kind"] | null;
           latex?: string;
           metadata?: NonNullable<Json>;
           name?: string;
           notes_md?: string;
-          origin_symbol_id?: string | null;
-          section_id?: string | null;
+          origin_symbol_id?: number | null;
+          section_id?: number | null;
           unit?: string | null;
           updated_at?: string;
           value?: string | null;
-          workspace_id?: string;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -337,30 +337,30 @@ export type Database = {
         Row: {
           color: string | null;
           created_at: string;
-          id: string;
+          id: number;
           name: string;
           slug: string;
           updated_at: string;
-          workspace_id: string;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
           color?: string | null;
           created_at?: string;
-          id?: string;
+          id?: never;
           name: string;
           slug: string;
           updated_at?: string;
-          workspace_id: string;
+          workspace_id: number;
         };
         Update: {
           color?: string | null;
           created_at?: string;
-          id?: string;
+          id?: never;
           name?: string;
           slug?: string;
           updated_at?: string;
-          workspace_id?: string;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -375,28 +375,28 @@ export type Database = {
       workspace_invites: {
         Row: {
           created_at: string;
-          id: string;
+          id: number;
           invited_by: string | null;
           invitee_id: string;
           role: Database["app"]["Enums"]["member_role"];
-          workspace_id: string;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          id?: string;
+          id?: never;
           invited_by?: string | null;
           invitee_id: string;
           role?: Database["app"]["Enums"]["member_role"];
-          workspace_id: string;
+          workspace_id: number;
         };
         Update: {
           created_at?: string;
-          id?: string;
+          id?: never;
           invited_by?: string | null;
           invitee_id?: string;
           role?: Database["app"]["Enums"]["member_role"];
-          workspace_id?: string;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -427,20 +427,20 @@ export type Database = {
           created_at: string;
           role: Database["app"]["Enums"]["member_role"];
           user_id: string;
-          workspace_id: string;
+          workspace_id: number;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
           role?: Database["app"]["Enums"]["member_role"];
           user_id: string;
-          workspace_id: string;
+          workspace_id: number;
         };
         Update: {
           created_at?: string;
           role?: Database["app"]["Enums"]["member_role"];
           user_id?: string;
-          workspace_id?: string;
+          workspace_id?: number;
         };
         Relationships: [
           {
@@ -458,7 +458,7 @@ export type Database = {
           created_by: string | null;
           deleted_at: string | null;
           editors_can_publish: boolean;
-          id: string;
+          id: number;
           is_official: boolean;
           is_personal: boolean;
           katex_macros: string;
@@ -472,7 +472,7 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           editors_can_publish?: boolean;
-          id?: string;
+          id?: never;
           is_official?: boolean;
           is_personal?: boolean;
           katex_macros?: string;
@@ -485,7 +485,7 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           editors_can_publish?: boolean;
-          id?: string;
+          id?: never;
           is_official?: boolean;
           is_personal?: boolean;
           katex_macros?: string;
@@ -501,24 +501,24 @@ export type Database = {
     };
     Functions: {
       accept_workspace_invite: {
-        Args: { p_invite_id: string };
+        Args: { p_invite_id: number };
         Returns: string;
       };
       delete_workspace: {
-        Args: { p_workspace_id: string };
+        Args: { p_workspace_id: number };
         Returns: undefined;
       };
       fork_collection: {
-        Args: { p_collection_id: string; p_target_workspace_id: string };
-        Returns: string;
+        Args: { p_collection_id: number; p_target_workspace_id: number };
+        Returns: number;
       };
       import_public_symbol: {
         Args: {
-          p_collection_ids?: string[];
-          p_section_id?: string;
-          p_symbol_id: string;
+          p_collection_ids?: number[];
+          p_section_id?: number;
+          p_symbol_id: number;
         };
-        Returns: string;
+        Returns: number;
       };
       search_workspace_symbols: {
         Args: {
@@ -534,12 +534,12 @@ export type Database = {
           p_tags?: string[];
           p_tags_all?: boolean;
           p_tags_none?: boolean;
-          p_workspace_id: string;
+          p_workspace_id: number;
         };
         Returns: Json;
       };
       set_symbol_collections: {
-        Args: { p_collection_ids?: string[]; p_symbol_id: string };
+        Args: { p_collection_ids?: number[]; p_symbol_id: number };
         Returns: undefined;
       };
     };

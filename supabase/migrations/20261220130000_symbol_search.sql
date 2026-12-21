@@ -1,7 +1,7 @@
 -- Server-side search, filtering, sorting and pagination for workspace symbols.
 
 create or replace function public.search_workspace_symbols(
-  p_workspace_id uuid,
+  p_workspace_id bigint,
   p_q text default '',
   p_sections text[] default null,
   p_kinds text[] default null,
@@ -238,9 +238,9 @@ select jsonb_build_object(
 $$;
 
 revoke all on function public.search_workspace_symbols(
-  uuid, text, text[], text[], text[], text, text, integer, integer
+  bigint, text, text[], text[], text[], text, text, integer, integer
 ) from public;
 
 grant execute on function public.search_workspace_symbols(
-  uuid, text, text[], text[], text[], text, text, integer, integer
+  bigint, text, text[], text[], text[], text, text, integer, integer
 ) to authenticated, service_role;

@@ -11,7 +11,7 @@ import type { Database } from "@/types/database";
 type SymbolKind = (typeof symbolKinds)[number];
 
 export type BrowserSymbol = {
-  id: string;
+  id: number;
   latex: string;
   name: string;
   aliases: string[];
@@ -19,7 +19,7 @@ export type BrowserSymbol = {
   value: string | null;
   unit: string | null;
   notes_md: string;
-  section_id: string | null;
+  section_id: number | null;
   created_at: string;
   updated_at: string;
   section: { name: string; color: string | null } | null;
@@ -45,14 +45,14 @@ export type SymbolFacetTotals = {
 
 export type SymbolSearchPage = {
   items: BrowserSymbol[];
-  collectionIdsBySymbol: Record<string, string[]>;
+  collectionIdsBySymbol: Record<number, number[]>;
   total: number;
   allCount: number;
   facets: SymbolFacets;
   facetTotals: SymbolFacetTotals;
 };
 
-type RawItem = BrowserSymbol & { collection_ids: string[] };
+type RawItem = BrowserSymbol & { collection_ids: number[] };
 
 function splitUnassigned(values: string[]) {
   return {
@@ -63,7 +63,7 @@ function splitUnassigned(values: string[]) {
 
 export async function searchWorkspaceSymbols(
   supabase: SupabaseClient<Database>,
-  workspaceId: string,
+  workspaceId: number,
   filters: SymbolFilters,
   offset: number,
 ): Promise<SymbolSearchPage> {
@@ -97,7 +97,7 @@ export async function searchWorkspaceSymbols(
     facets: SymbolFacets;
     facetTotals: SymbolFacetTotals;
   };
-  const collectionIdsBySymbol: Record<string, string[]> = {};
+  const collectionIdsBySymbol: Record<number, number[]> = {};
   const items = (result.items ?? []).map(({ collection_ids, ...symbol }) => {
     collectionIdsBySymbol[symbol.id] = collection_ids ?? [];
     return symbol;

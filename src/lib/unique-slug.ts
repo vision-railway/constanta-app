@@ -5,7 +5,7 @@ import type { Database } from "@/types/database";
 export async function uniqueSlug(
   supabase: SupabaseClient<Database>,
   table: "sections" | "tags" | "collections",
-  workspaceId: string,
+  workspaceId: number,
   name: string,
 ) {
   const base = slugify(name);

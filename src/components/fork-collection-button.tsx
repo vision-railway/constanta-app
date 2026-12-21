@@ -10,7 +10,7 @@ export function ForkCollectionButton({
   collectionId,
   label = "Скопировать себе",
 }: {
-  collectionId: string;
+  collectionId: number;
   label?: string;
 }) {
   const [state, formAction, pending] = useActionState<
