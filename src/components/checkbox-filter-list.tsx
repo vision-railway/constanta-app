@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { FilterSearchInput } from "@/components/filter-search-input";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 
@@ -9,6 +9,7 @@ export type FilterOption = {
   label: string;
   count: number;
   color?: string | null;
+  icon?: ReactNode;
 };
 
 export function CheckboxFilterList({
@@ -103,6 +104,7 @@ export function CheckboxFilterList({
               label={item.label}
               count={item.count}
               color={item.color}
+              icon={item.icon}
               checked={checked}
               disabled={disabled}
               muted={item.count === 0}
@@ -155,6 +157,7 @@ function FilterCheckboxRow({
   label,
   count,
   color,
+  icon,
   checked,
   disabled = false,
   muted = false,
@@ -165,6 +168,7 @@ function FilterCheckboxRow({
   label: string;
   count: number;
   color?: string | null;
+  icon?: ReactNode;
   checked: boolean;
   disabled?: boolean;
   muted?: boolean;
@@ -199,6 +203,7 @@ function FilterCheckboxRow({
           style={{ backgroundColor: color ?? "#a1a1aa" }}
         />
       )}
+      {icon && <span className="shrink-0 text-zinc-500">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <span className="shrink-0 text-xs tabular-nums text-zinc-500">
         ({count})

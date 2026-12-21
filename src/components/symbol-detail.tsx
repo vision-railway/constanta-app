@@ -5,6 +5,7 @@ import { FitLatex } from "@/components/fit-latex";
 import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { SymbolDeleteButton } from "@/components/symbol-delete-button";
+import { SymbolKindIcon } from "@/components/symbol-kind-icon";
 import type { CollectionOption } from "@/lib/collections";
 import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
 
@@ -100,7 +101,12 @@ export function SymbolDetail({
                   {symbol.section.name}
                 </span>
               )}
-              {symbol.kind && <span>{symbolKindLabels[symbol.kind]}</span>}
+              {symbol.kind && (
+                <span className="inline-flex items-center gap-1">
+                  <SymbolKindIcon kind={symbol.kind} />
+                  {symbolKindLabels[symbol.kind]}
+                </span>
+              )}
             </div>
           )}
         </div>

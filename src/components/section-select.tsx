@@ -1,6 +1,13 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 export type SectionOption = {
   id: number;
@@ -12,6 +19,7 @@ export type SectionSelectOption = {
   value: string;
   label: string;
   color?: string | null;
+  icon?: ReactNode;
 };
 
 export function SectionSelect({
@@ -21,6 +29,7 @@ export function SectionSelect({
   options,
   onChange,
   className = "",
+  placeholder = "Выберите раздел",
 }: {
   id?: string;
   name?: string;
@@ -28,6 +37,7 @@ export function SectionSelect({
   options: SectionSelectOption[];
   onChange: (value: string) => void;
   className?: string;
+  placeholder?: string;
 }) {
   const listId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -126,10 +136,15 @@ export function SectionSelect({
               style={{ backgroundColor: selected.color ?? "#a1a1aa" }}
             />
           )}
+          {selected?.icon && (
+            <span aria-hidden="true" className="shrink-0 text-zinc-500">
+              {selected.icon}
+            </span>
+          )}
           <span
             className={`truncate ${selected ? "" : "text-zinc-500 dark:text-zinc-400"}`}
           >
-            {selected?.label ?? "Выберите раздел"}
+            {selected?.label ?? placeholder}
           </span>
         </span>
         <span aria-hidden="true" className="shrink-0 text-zinc-500">
@@ -166,6 +181,11 @@ export function SectionSelect({
                     className="size-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: option.color ?? "#a1a1aa" }}
                   />
+                )}
+                {option.icon && (
+                  <span aria-hidden="true" className="shrink-0 text-zinc-500">
+                    {option.icon}
+                  </span>
                 )}
                 <span className="min-w-0 truncate">{option.label}</span>
               </button>

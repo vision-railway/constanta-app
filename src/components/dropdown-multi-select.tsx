@@ -2,6 +2,7 @@
 
 import {
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
@@ -231,6 +232,7 @@ export function DropdownMultiSelect({
                     id={`${listId}-${index}`}
                     label={item.label}
                     count={item.count}
+                    icon={item.icon}
                     checked={checked}
                     disabled={disabled}
                     muted={item.count === 0}
@@ -275,6 +277,7 @@ function DropdownRow({
   id,
   label,
   count,
+  icon,
   checked,
   disabled = false,
   muted = false,
@@ -286,6 +289,7 @@ function DropdownRow({
   id?: string;
   label: string;
   count: number;
+  icon?: ReactNode;
   checked: boolean;
   disabled?: boolean;
   muted?: boolean;
@@ -320,6 +324,7 @@ function DropdownRow({
       >
         <CheckIcon className="size-3" />
       </span>
+      {icon && <span className="shrink-0 text-zinc-500">{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <span className="shrink-0 text-xs tabular-nums text-zinc-500">
         ({count})

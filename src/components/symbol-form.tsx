@@ -18,9 +18,14 @@ import { Dialog } from "@/components/dialog";
 import { FitLatex } from "@/components/fit-latex";
 import { Markdown } from "@/components/markdown";
 import { type SectionOption, SectionSelect } from "@/components/section-select";
+import { SymbolKindIcon } from "@/components/symbol-kind-icon";
 import { TagPicker } from "@/components/tag-picker";
 import { renderLatex } from "@/lib/katex";
-import { symbolKindLabels, symbolSchema } from "@/lib/validation/symbols";
+import {
+  symbolKindLabels,
+  symbolKinds,
+  symbolSchema,
+} from "@/lib/validation/symbols";
 
 type FieldErrors = NonNullable<NonNullable<SymbolFormState>["errors"]>;
 type FieldName = keyof FieldErrors;
@@ -205,20 +210,22 @@ export function SymbolForm({
           <label htmlFor="kind" className="block text-sm font-medium">
             Тип
           </label>
-          <select
+          <SectionSelect
             id="kind"
             name="kind"
             value={values.kind}
-            onChange={(event) => setField("kind", event.target.value)}
+            placeholder="Не указан"
+            options={[
+              { value: "", label: "Не указан" },
+              ...symbolKinds.map((kind) => ({
+                value: kind,
+                label: symbolKindLabels[kind],
+                icon: <SymbolKindIcon kind={kind} />,
+              })),
+            ]}
+            onChange={(value) => setField("kind", value)}
             className={inputClass}
-          >
-            <option value="">Не указан</option>
-            {Object.entries(symbolKindLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          />
           {getFieldError("kind") && (
             <p className="text-sm text-red-600">{getFieldError("kind")}</p>
           )}

@@ -233,3 +233,48 @@ export function ChevronDownIcon(props: IconProps) {
     </IconBase>
   );
 }
+
+export function PiIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 5h16M9 5v15M15 5v15" />
+    </IconBase>
+  );
+}
+
+export function VariableIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect width="18" height="18" x="3" y="3" rx="3" />
+      <path d="m9 9 6 6M15 9l-6 6" />
+    </IconBase>
+  );
+}
+
+export function OperatorIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M12 3v8M8 7h8" />
+      <path d="M5 17h14" />
+    </IconBase>
+  );
+}
+
+export function RulerIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" />
+      <path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2" />
+    </IconBase>
+  );
+}
+
+export function EllipsisIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <circle cx="5" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="19" cy="12" r="1" fill="currentColor" />
+    </IconBase>
+  );
+}

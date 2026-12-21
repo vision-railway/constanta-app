@@ -11,6 +11,7 @@ import { DropdownMultiSelect } from "@/components/dropdown-multi-select";
 import { FilterSearchInput } from "@/components/filter-search-input";
 import { FilterSection } from "@/components/filter-section";
 import type { SymbolDetailSymbol } from "@/components/symbol-detail";
+import { SymbolKindIcon } from "@/components/symbol-kind-icon";
 import { SymbolList } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
 import {
@@ -199,6 +200,7 @@ export function CollectionSymbolBrowser<T extends CollectionBrowserSymbol>({
         value: kind,
         label: symbolKindLabels[kind],
         count: counts[kind] ?? 0,
+        icon: <SymbolKindIcon kind={kind} />,
       })),
       {
         value: FILTER_UNASSIGNED,

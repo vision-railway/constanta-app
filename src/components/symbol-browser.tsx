@@ -15,6 +15,7 @@ import {
   SymbolFormDialog,
   type SymbolFormSymbol,
 } from "@/components/symbol-form";
+import { SymbolKindIcon } from "@/components/symbol-kind-icon";
 import { SymbolList } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
 import type { CollectionOption } from "@/lib/collections";
@@ -231,6 +232,7 @@ export function SymbolBrowser({
         value: kind,
         label: symbolKindLabels[kind],
         count: facets.kinds[kind] ?? 0,
+        icon: <SymbolKindIcon kind={kind} />,
       })),
       {
         value: FILTER_UNASSIGNED,

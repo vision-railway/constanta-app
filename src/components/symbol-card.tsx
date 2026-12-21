@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { FitLatex } from "@/components/fit-latex";
+import { SymbolKindIcon } from "@/components/symbol-kind-icon";
 import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
 
 type SymbolKind = (typeof symbolKinds)[number];
@@ -75,22 +76,30 @@ export function SymbolLatexCode({
 }
 
 export function SymbolMeta({ symbol }: { symbol: CardSymbol }) {
-  const details = [
-    symbol.section?.name,
-    symbol.kind ? symbolKindLabels[symbol.kind] : null,
-  ].filter(Boolean);
-
   return (
     <>
-      {details.length > 0 && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {symbol.section?.color && (
-            <span
-              className="mr-1.5 inline-block size-2 rounded-full"
-              style={{ backgroundColor: symbol.section.color }}
-            />
+      {(symbol.section?.name || symbol.kind) && (
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+          {symbol.section?.name && (
+            <span className="inline-flex items-center gap-1.5">
+              {symbol.section.color && (
+                <span
+                  className="inline-block size-2 rounded-full"
+                  style={{ backgroundColor: symbol.section.color }}
+                />
+              )}
+              {symbol.section.name}
+            </span>
           )}
-          {details.join(" · ")}
+          {symbol.section?.name && symbol.kind && (
+            <span aria-hidden="true">·</span>
+          )}
+          {symbol.kind && (
+            <span className="inline-flex items-center gap-1">
+              <SymbolKindIcon kind={symbol.kind} />
+              {symbolKindLabels[symbol.kind]}
+            </span>
+          )}
         </p>
       )}
       {(symbol.value || symbol.unit) && (
