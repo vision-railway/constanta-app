@@ -15,7 +15,7 @@ import {
   updateCollection,
 } from "@/app/actions/collections";
 import { Dialog } from "@/components/dialog";
-import { PencilIcon, TrashIcon } from "@/components/icons";
+import { PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
 
 const inputClass =
   "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
@@ -115,12 +115,22 @@ function CollectionFields({
   );
 }
 
-export function CollectionForm({ workspaceId }: { workspaceId: number }) {
+export function CollectionCreateDialog({
+  workspaceId,
+}: {
+  workspaceId: number;
+}) {
+  const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<
     CollectionFormState,
     FormData
   >(createCollection, undefined);
   const [isPrivate, setIsPrivate] = useState(true);
+  const titleId = useId();
+
+  const closeIfIdle = () => {
+    if (!pending) setOpen(false);
+  };
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     if (!isPrivate && !window.confirm(publishConfirm)) {
@@ -129,21 +139,67 @@ export function CollectionForm({ workspaceId }: { workspaceId: number }) {
   }
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-4">
-      <CollectionFields
-        workspaceId={workspaceId}
-        isPrivate={isPrivate}
-        onPrivateChange={setIsPrivate}
-      />
-      {state?.error && (
-        <p role="alert" className="text-sm text-red-600">
-          {state.error}
-        </p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <h2 className="text-xl font-semibold">Коллекции</h2>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        >
+          <PlusIcon />
+          Новая коллекция
+        </button>
+      </div>
+
+      {open && (
+        <Dialog
+          onClose={closeIfIdle}
+          labelledBy={titleId}
+          panelClassName="max-w-lg"
+        >
+          <form
+            action={formAction}
+            onSubmit={handleSubmit}
+            className="space-y-5"
+          >
+            <h2 id={titleId} className="pr-8 text-lg font-semibold">
+              Новая коллекция
+            </h2>
+            <CollectionFields
+              workspaceId={workspaceId}
+              isPrivate={isPrivate}
+              onPrivateChange={setIsPrivate}
+            />
+            {state?.error && (
+              <p
+                role="alert"
+                className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {state.error}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeIfIdle}
+                disabled={pending}
+                className={secondaryButtonClass}
+              >
+                Отмена
+              </button>
+              <button
+                type="submit"
+                disabled={pending}
+                className={primaryButtonClass}
+              >
+                {pending ? "Создание…" : "Создать коллекцию"}
+              </button>
+            </div>
+          </form>
+        </Dialog>
       )}
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
-        {pending ? "Создание…" : "Создать коллекцию"}
-      </button>
-    </form>
+    </div>
   );
 }
 
@@ -306,6 +362,37 @@ function CollectionDeleteDialog({
   );
 }
 
+export function CollectionEditButton({
+  workspaceId,
+  collection,
+}: {
+  workspaceId: number;
+  collection: CollectionFormData;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Редактировать коллекцию: ${collection.name}`}
+        title="Редактировать коллекцию"
+        className={iconButtonClass}
+      >
+        <PencilIcon />
+      </button>
+      {open && (
+        <CollectionEditDialog
+          workspaceId={workspaceId}
+          collection={collection}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 export function CollectionActions({
   workspaceId,
   collection,
@@ -313,41 +400,25 @@ export function CollectionActions({
   workspaceId: number;
   collection: CollectionFormData;
 }) {
-  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="flex shrink-0 items-center gap-0.5">
+      <CollectionEditButton workspaceId={workspaceId} collection={collection} />
       <button
         type="button"
-        onClick={() => setDialog("edit")}
-        aria-label={`Редактировать коллекцию: ${collection.name}`}
-        title="Редактировать коллекцию"
-        className={iconButtonClass}
-      >
-        <PencilIcon />
-      </button>
-      <button
-        type="button"
-        onClick={() => setDialog("delete")}
+        onClick={() => setOpen(true)}
         aria-label={`Удалить коллекцию: ${collection.name}`}
         title="Удалить коллекцию"
         className={`${iconButtonClass} hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-400`}
       >
         <TrashIcon />
       </button>
-
-      {dialog === "edit" && (
-        <CollectionEditDialog
-          workspaceId={workspaceId}
-          collection={collection}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === "delete" && (
+      {open && (
         <CollectionDeleteDialog
           workspaceId={workspaceId}
           collection={collection}
-          onClose={() => setDialog(null)}
+          onClose={() => setOpen(false)}
         />
       )}
     </div>

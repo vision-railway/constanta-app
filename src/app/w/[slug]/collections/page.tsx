@@ -1,6 +1,9 @@
 import { io } from "next/cache";
 import { Suspense } from "react";
-import { CollectionForm } from "@/components/collection-form";
+import {
+  CollectionCreateDialog,
+  CollectionEditButton,
+} from "@/components/collection-form";
 import {
   CollectionBadge,
   CollectionCard,
@@ -8,7 +11,6 @@ import {
   CollectionSearchForm,
   collectionEmptyMessage,
 } from "@/components/collection-list";
-import { CreateDisclosure } from "@/components/create-disclosure";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
 export default function CollectionsPage({
@@ -58,9 +60,7 @@ async function CollectionsContent({
   return (
     <main className="flex w-full flex-col gap-6">
       {canEdit ? (
-        <CreateDisclosure title="Коллекции" actionLabel="Новая коллекция">
-          <CollectionForm workspaceId={workspace.id} />
-        </CreateDisclosure>
+        <CollectionCreateDialog workspaceId={workspace.id} />
       ) : (
         <h2 className="text-xl font-semibold">Коллекции</h2>
       )}
@@ -87,6 +87,19 @@ async function CollectionsContent({
                 </CollectionBadge>
               }
               description={collection.description}
+              actions={
+                canEdit ? (
+                  <CollectionEditButton
+                    workspaceId={workspace.id}
+                    collection={{
+                      id: collection.id,
+                      name: collection.name,
+                      description: collection.description ?? "",
+                      visibility: collection.visibility,
+                    }}
+                  />
+                ) : undefined
+              }
             />
           ))}
         </CollectionList>
