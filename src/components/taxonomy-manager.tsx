@@ -11,14 +11,8 @@ import {
   updateTag,
 } from "@/app/actions/taxonomy";
 import { Dialog } from "@/components/dialog";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CheckIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@/components/icons";
+import { CheckIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { SortMenu } from "@/components/sort-menu";
 
 export type TaxonomyKind = "section" | "tag";
 
@@ -436,36 +430,15 @@ export function TaxonomyManager({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Всего: {items.length}
         </p>
-        <div className="flex items-center gap-2">
-          <label htmlFor={`taxonomy-sort-${kind}`} className="sr-only">
-            Сортировка
-          </label>
-          <select
-            id={`taxonomy-sort-${kind}`}
-            value={sortField}
-            onChange={(event) => setSortField(event.target.value as SortField)}
-            className="rounded-md border border-zinc-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700"
-          >
-            {sortOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() =>
-              setSortDirection((value) => (value === "asc" ? "desc" : "asc"))
-            }
-            aria-label={`Направление сортировки: ${
-              sortDirection === "asc" ? "по возрастанию" : "по убыванию"
-            }`}
-            title={sortDirection === "asc" ? "По возрастанию" : "По убыванию"}
-            className="inline-flex size-9 items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            {sortDirection === "asc" ? <ArrowUpIcon /> : <ArrowDownIcon />}
-          </button>
-        </div>
+        <SortMenu
+          sort={sortField}
+          options={sortOptions}
+          onSortChange={setSortField}
+          direction={sortDirection}
+          onDirectionToggle={() =>
+            setSortDirection((value) => (value === "asc" ? "desc" : "asc"))
+          }
+        />
       </div>
 
       {sorted.length > 0 ? (

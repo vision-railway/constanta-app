@@ -7,9 +7,8 @@ import {
   updateWorkspaceSettings,
   type WorkspaceActionState,
 } from "@/app/actions/workspaces";
-import { DeleteWorkspaceDialog } from "@/components/delete-workspace-dialog";
 import { Dialog } from "@/components/dialog";
-import { LogOutIcon, PencilIcon, TrashIcon } from "@/components/icons";
+import { LogOutIcon, PencilIcon } from "@/components/icons";
 
 const inputClass =
   "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
@@ -180,14 +179,12 @@ export function WorkspaceRowActions({
   canLeave,
   isLastOwner,
 }: {
-  workspace: { id: number; name: string; slug: string; description: string };
+  workspace: { id: number; name: string; description: string };
   canEdit: boolean;
   canLeave: boolean;
   isLastOwner: boolean;
 }) {
-  const [dialog, setDialog] = useState<"edit" | "leave" | "delete" | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<"edit" | "leave" | null>(null);
   const close = () => setDialog(null);
 
   return (
@@ -225,25 +222,11 @@ export function WorkspaceRowActions({
           <LogOutIcon />
         </button>
       )}
-      {canEdit && (
-        <button
-          type="button"
-          onClick={() => setDialog("delete")}
-          aria-label={`Удалить пространство ${workspace.name}`}
-          title="Удалить пространство"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-        >
-          <TrashIcon />
-        </button>
-      )}
       {dialog === "edit" && (
         <EditWorkspaceDialog workspace={workspace} onClose={close} />
       )}
       {dialog === "leave" && (
         <LeaveWorkspaceDialog workspace={workspace} onClose={close} />
-      )}
-      {dialog === "delete" && (
-        <DeleteWorkspaceDialog workspace={workspace} onClose={close} />
       )}
     </div>
   );

@@ -178,7 +178,6 @@ async function WorkspacesContent() {
                       workspace={{
                         id: workspace.id,
                         name: workspace.name,
-                        slug: workspace.slug,
                         description: workspace.description,
                       }}
                       canEdit={isOwner}
