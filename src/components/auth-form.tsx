@@ -106,7 +106,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             autoComplete="username"
             required
             maxLength={50}
-            placeholder="Например, rain"
             value={username}
             onChange={(event) => {
               setUsername(event.target.value);
@@ -118,8 +117,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <p className="text-sm text-red-600">{getFieldError("username")}</p>
           ) : (
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Строчные латинские буквы, цифры и дефис. Это же адрес личного
-              пространства.
+              Строчные латинские буквы, цифры и дефис.
             </p>
           )}
         </div>
