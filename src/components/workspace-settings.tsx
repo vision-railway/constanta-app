@@ -31,17 +31,19 @@ export type WorkspaceSettingsInvite = {
   role: MemberRole;
 };
 
-const inputClass =
-  "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
+const inputBaseClass =
+  "rounded-md border border-zinc-300 bg-transparent px-3 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";
+const inputClass = `${inputBaseClass} py-2`;
 
 const primaryButtonClass =
   "rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
 
 const secondaryButtonClass =
-  "rounded-md border border-zinc-300 px-3.5 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
+  "rounded-md border border-zinc-300 px-3.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
 
-const iconButtonClass =
-  "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400";
+const iconButtonBaseClass =
+  "inline-flex shrink-0 items-center justify-center rounded-md text-zinc-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400";
+const iconButtonClass = `${iconButtonBaseClass} size-8`;
 
 function ErrorText({ message }: { message?: string }) {
   if (!message) return null;
@@ -182,8 +184,8 @@ function MemberRow({
 
   return (
     <li className="space-y-2 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+      <div className="grid grid-cols-[minmax(0,1fr)_140px_110px_36px] items-center gap-3">
+        <span className="min-w-0 truncate text-sm font-medium">
           {member.username}
           {isSelf && (
             <span className="ml-1.5 text-xs font-normal text-zinc-500">
@@ -191,7 +193,10 @@ function MemberRow({
             </span>
           )}
         </span>
-        <form action={roleAction} className="flex items-center gap-2">
+        <form
+          action={roleAction}
+          className="col-span-2 grid grid-cols-subgrid items-center gap-3"
+        >
           <input type="hidden" name="workspace_id" value={workspaceId} />
           <input type="hidden" name="user_id" value={member.user_id} />
           <label htmlFor={roleId} className="sr-only">
@@ -202,7 +207,7 @@ function MemberRow({
             name="role"
             value={roleValue}
             onChange={(event) => setRoleValue(event.target.value as MemberRole)}
-            className={`${inputClass} py-1.5`}
+            className={`${inputBaseClass} h-9 w-full`}
           >
             {memberRoles.map((role) => (
               <option key={role} value={role}>
@@ -213,12 +218,14 @@ function MemberRow({
           <button
             type="submit"
             disabled={rolePending}
-            className={secondaryButtonClass}
+            className={`${secondaryButtonClass} inline-flex h-9 w-full items-center justify-center`}
           >
             {rolePending ? "…" : "Сохранить"}
           </button>
         </form>
-        {!isSelf && (
+        {isSelf ? (
+          <div aria-hidden="true" />
+        ) : (
           <form
             action={removeAction}
             onSubmit={(event) => {
@@ -238,7 +245,7 @@ function MemberRow({
               disabled={removePending}
               aria-label={`Удалить участника ${member.username}`}
               title="Удалить участника"
-              className={iconButtonClass}
+              className={`${iconButtonBaseClass} size-9`}
             >
               <TrashIcon />
             </button>
