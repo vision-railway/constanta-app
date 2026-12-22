@@ -18,7 +18,6 @@ import {
 import { SymbolKindIcon } from "@/components/symbol-kind-icon";
 import { SymbolList } from "@/components/symbol-list";
 import { SymbolToolbar } from "@/components/symbol-toolbar";
-import type { CollectionOption } from "@/lib/collections";
 import { defaultSortDirection } from "@/lib/symbol-display";
 import { symbolFilterGroups } from "@/lib/symbol-filter-config";
 import {
@@ -90,7 +89,6 @@ export function SymbolBrowser({
   canEdit,
   initialFilters,
   initialPage,
-  collections,
   sections: availableSections,
   availableTags,
 }: {
@@ -99,7 +97,6 @@ export function SymbolBrowser({
   canEdit: boolean;
   initialFilters: SymbolFilters;
   initialPage: SymbolSearchPage;
-  collections: CollectionOption[];
   sections: { id: number; name: string; color: string | null }[];
   availableTags: { id: number; name: string }[];
 }) {
@@ -111,9 +108,6 @@ export function SymbolBrowser({
     resetFilters,
   } = useSymbolFilters(initialFilters);
   const [items, setItems] = useState<BrowserSymbol[]>(initialPage.items);
-  const [collectionIdsBySymbol, setCollectionIdsBySymbol] = useState<
-    Record<number, number[]>
-  >(initialPage.collectionIdsBySymbol);
   const [total, setTotal] = useState(initialPage.total);
   const [facets, setFacets] = useState<SymbolFacets>(initialPage.facets);
   const [facetTotals, setFacetTotals] = useState<SymbolFacetTotals>(
@@ -135,7 +129,6 @@ export function SymbolBrowser({
     requestIdRef.current += 1;
     loadedQueryRef.current = filtersKey;
     setItems(initialPage.items);
-    setCollectionIdsBySymbol(initialPage.collectionIdsBySymbol);
     setTotal(initialPage.total);
     setFacets(initialPage.facets);
     setFacetTotals(initialPage.facetTotals);
@@ -169,7 +162,6 @@ export function SymbolBrowser({
       }
       loadedQueryRef.current = filtersKey;
       setItems(result.items);
-      setCollectionIdsBySymbol(result.collectionIdsBySymbol);
       setTotal(result.total);
       setFacets(result.facets);
       setFacetTotals(result.facetTotals);
@@ -201,10 +193,6 @@ export function SymbolBrowser({
         ...result.items.filter((symbol) => !existing.has(symbol.id)),
       ];
     });
-    setCollectionIdsBySymbol((prev) => ({
-      ...prev,
-      ...result.collectionIdsBySymbol,
-    }));
     setOffset((prev) => prev + result.items.length);
     setTotal(result.total);
     setFacets(result.facets);
@@ -449,10 +437,6 @@ export function SymbolBrowser({
                             <CollectionPickerButton
                               symbolId={symbol.id}
                               mode="own"
-                              collections={collections}
-                              initialIds={
-                                collectionIdsBySymbol[symbol.id] ?? []
-                              }
                             />
                             <EditButton
                               name={symbol.name}
@@ -535,8 +519,6 @@ export function SymbolBrowser({
             symbol={selectedSymbol}
             workspaceId={workspaceId}
             canEdit={canEdit}
-            collections={collections}
-            collectionIds={collectionIdsBySymbol[selectedSymbol.id] ?? []}
             onEdit={() =>
               setDialog({
                 mode: "edit",

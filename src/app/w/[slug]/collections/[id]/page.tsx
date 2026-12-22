@@ -9,7 +9,6 @@ import {
   type CollectionSymbolRow,
 } from "@/components/collection-symbol-list";
 import { parseCollectionSymbolFilters } from "@/lib/collection-symbol-filters";
-import { getWorkspaceCollections } from "@/lib/collections";
 import { parseId } from "@/lib/validation/symbols";
 import { getWorkspaceContext } from "@/lib/workspaces";
 
@@ -46,8 +45,6 @@ async function CollectionContent({
     { data: collection },
     { data: items },
     { data: workspaces },
-    collections,
-    { data: links },
     { data: sections },
     { data: tags },
   ] = await Promise.all([
@@ -72,11 +69,6 @@ async function CollectionContent({
       .eq("workspace_members.user_id", userId)
       .eq("is_official", false)
       .is("deleted_at", null),
-    getWorkspaceCollections(supabase, workspace.id),
-    supabase
-      .from("collection_symbols")
-      .select("symbol_id, collection_id")
-      .eq("workspace_id", workspace.id),
     supabase
       .from("sections")
       .select("id, name, color")
@@ -118,12 +110,6 @@ async function CollectionContent({
       },
     ];
   });
-  const collectionIdsBySymbol: Record<number, number[]> = {};
-  for (const link of links ?? []) {
-    const ids = collectionIdsBySymbol[link.symbol_id] ?? [];
-    ids.push(link.collection_id);
-    collectionIdsBySymbol[link.symbol_id] = ids;
-  }
   const forkTargets = (workspaces ?? []).filter(
     (target) =>
       target.id !== workspace.id &&
@@ -185,8 +171,6 @@ async function CollectionContent({
             collectionId={collection.id}
             canEdit={canEdit}
             symbols={rows}
-            collections={collections}
-            collectionIdsBySymbol={collectionIdsBySymbol}
             sections={sections ?? []}
             availableTags={tags ?? []}
             initialFilters={initialFilters}

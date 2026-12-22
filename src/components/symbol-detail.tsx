@@ -6,7 +6,6 @@ import { PencilIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { SymbolDeleteButton } from "@/components/symbol-delete-button";
 import { SymbolKindIcon } from "@/components/symbol-kind-icon";
-import type { CollectionOption } from "@/lib/collections";
 import { symbolKindLabels, type symbolKinds } from "@/lib/validation/symbols";
 
 export type SymbolDetailSymbol = {
@@ -27,8 +26,6 @@ export function SymbolDetail({
   workspaceId,
   canEdit = false,
   actions,
-  collections = [],
-  collectionIds = [],
   onEdit,
   onDeleted,
 }: {
@@ -36,8 +33,6 @@ export function SymbolDetail({
   workspaceId?: number;
   canEdit?: boolean;
   actions?: ReactNode;
-  collections?: CollectionOption[];
-  collectionIds?: number[];
   onEdit?: () => void;
   onDeleted?: () => void;
 }) {
@@ -52,8 +47,6 @@ export function SymbolDetail({
         <CollectionPickerButton
           symbolId={symbol.id}
           mode="own"
-          collections={collections}
-          initialIds={collectionIds}
           variant="button"
         />
         {onEdit && (

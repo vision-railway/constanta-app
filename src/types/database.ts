@@ -551,6 +551,16 @@ export type Database = {
         Args: { p_collection_ids?: number[]; p_symbol_id: number };
         Returns: undefined;
       };
+      set_symbol_collections_in_workspace: {
+        Args: {
+          p_collection_ids?: number[];
+          p_override_section?: boolean;
+          p_section_id?: number;
+          p_symbol_id: number;
+          p_target_workspace_id: number;
+        };
+        Returns: number;
+      };
     };
     Enums: {
       collection_visibility: "private" | "public";

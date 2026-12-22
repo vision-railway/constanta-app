@@ -2,7 +2,6 @@ import { io } from "next/cache";
 import { Suspense } from "react";
 import { NewSymbolButton } from "@/components/new-symbol-button";
 import { SymbolBrowser } from "@/components/symbol-browser";
-import { getWorkspaceCollections } from "@/lib/collections";
 import { parseSymbolFilters } from "@/lib/symbol-filters";
 import { searchWorkspaceSymbols } from "@/lib/symbol-search";
 import { getWorkspaceContext } from "@/lib/workspaces";
@@ -33,22 +32,20 @@ async function WorkspaceContent({
   const filters = parseSymbolFilters(await searchParams);
   const { supabase, workspace, canEdit } = await getWorkspaceContext(slug);
 
-  const [searchPage, collections, { data: sections }, { data: tags }] =
-    await Promise.all([
-      searchWorkspaceSymbols(supabase, workspace.id, filters, 0),
-      getWorkspaceCollections(supabase, workspace.id),
-      supabase
-        .from("sections")
-        .select("id, name, color")
-        .eq("workspace_id", workspace.id)
-        .order("position", { ascending: true })
-        .order("name", { ascending: true }),
-      supabase
-        .from("tags")
-        .select("id, name")
-        .eq("workspace_id", workspace.id)
-        .order("name", { ascending: true }),
-    ]);
+  const [searchPage, { data: sections }, { data: tags }] = await Promise.all([
+    searchWorkspaceSymbols(supabase, workspace.id, filters, 0),
+    supabase
+      .from("sections")
+      .select("id, name, color")
+      .eq("workspace_id", workspace.id)
+      .order("position", { ascending: true })
+      .order("name", { ascending: true }),
+    supabase
+      .from("tags")
+      .select("id, name")
+      .eq("workspace_id", workspace.id)
+      .order("name", { ascending: true }),
+  ]);
 
   return (
     <main className="flex flex-col gap-5">
@@ -75,7 +72,6 @@ async function WorkspaceContent({
           canEdit={canEdit}
           initialFilters={filters}
           initialPage={searchPage}
-          collections={collections}
           sections={sections ?? []}
           availableTags={tags ?? []}
         />

@@ -105,21 +105,12 @@ async function PublicCollectionContent({
         undefined,
         {
           canCopy: false,
-          collections: [],
           sections: [],
-          copiesByOrigin: new Map<
-            number,
-            { symbolId: number; collectionIds: number[] }
-          >(),
+          importedOrigins: new Set<number>(),
         },
       ];
 
-  const {
-    canCopy,
-    collections: personalCollections,
-    sections: personalSections,
-    copiesByOrigin,
-  } = copyState;
+  const { canCopy, sections: personalSections, importedOrigins } = copyState;
   let isFavorite = false;
 
   if (userId && canCopy) {
@@ -201,16 +192,13 @@ async function PublicCollectionContent({
           </p>
         ) : (
           <PublicCollectionSymbols
-            symbols={rows.map((symbol): PublicCollectionSymbol => {
-              const copy = copiesByOrigin.get(symbol.id);
-              return {
+            symbols={rows.map(
+              (symbol): PublicCollectionSymbol => ({
                 ...symbol,
-                initialCollectionIds: copy?.collectionIds ?? [],
-                alreadyImported: Boolean(copy),
-              };
-            })}
+                alreadyImported: importedOrigins.has(symbol.id),
+              }),
+            )}
             canCopy={Boolean(userId && canCopy)}
-            collections={personalCollections}
             sections={personalSections}
             initialFilters={initialFilters}
           />

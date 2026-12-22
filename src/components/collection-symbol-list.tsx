@@ -14,7 +14,6 @@ import {
   type SymbolFormSymbol,
 } from "@/components/symbol-form";
 import type { CollectionSymbolFilters } from "@/lib/collection-symbol-filters";
-import type { CollectionOption } from "@/lib/collections";
 
 export type CollectionSymbolRow = CollectionBrowserSymbol & {
   section_id: number | null;
@@ -25,8 +24,6 @@ export function CollectionSymbolList({
   collectionId,
   canEdit,
   symbols,
-  collections,
-  collectionIdsBySymbol,
   sections,
   availableTags,
   initialFilters,
@@ -35,8 +32,6 @@ export function CollectionSymbolList({
   collectionId: number;
   canEdit: boolean;
   symbols: CollectionSymbolRow[];
-  collections: CollectionOption[];
-  collectionIdsBySymbol: Record<number, number[]>;
   sections: SectionOption[];
   availableTags: { id: number; name: string }[];
   initialFilters: CollectionSymbolFilters;
@@ -99,8 +94,6 @@ export function CollectionSymbolList({
             symbol={symbol}
             workspaceId={workspaceId}
             canEdit={canEdit}
-            collections={collections}
-            collectionIds={collectionIdsBySymbol[symbol.id] ?? []}
             onEdit={() => setEditSymbolId(symbol.id)}
             onDeleted={close}
           />

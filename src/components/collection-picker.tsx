@@ -4,13 +4,13 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState } from "react";
 import {
   type CollectionPickerState,
-  importPublicSymbol,
-  setSymbolCollections,
+  getCollectionPickerTargets,
+  saveCollectionPicker,
 } from "@/app/actions/collections";
 import { Dialog } from "@/components/dialog";
 import { FolderPlusIcon } from "@/components/icons";
 import { type SectionOption, SectionSelect } from "@/components/section-select";
-import type { CollectionOption } from "@/lib/collections";
+import type { CollectionPickerTarget } from "@/lib/collections";
 
 const triggerBase =
   "inline-flex items-center justify-center rounded-md border border-zinc-300 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100";
@@ -21,47 +21,65 @@ const selectClass =
 function CollectionPickerDialog({
   symbolId,
   mode,
-  collections,
   sections,
-  initialIds,
   alreadyImported,
   onClose,
 }: {
   symbolId: number;
   mode: "own" | "import";
-  collections: CollectionOption[];
   sections: SectionOption[];
-  initialIds: number[];
   alreadyImported: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
-  const action = mode === "own" ? setSymbolCollections : importPublicSymbol;
   const [state, formAction, pending] = useActionState<
     CollectionPickerState,
     FormData
-  >(action, undefined);
-  const [ordered] = useState(() => {
-    const selected = new Set(initialIds);
-    return [...collections].sort((a, b) => {
-      const aSelected = selected.has(a.id);
-      const bSelected = selected.has(b.id);
-      if (aSelected !== bSelected) return aSelected ? -1 : 1;
-      return a.name.localeCompare(b.name, "ru");
-    });
-  });
-  const [selected, setSelected] = useState(
-    () =>
-      new Set(
-        initialIds.filter((id) =>
-          collections.some((collection) => collection.id === id),
-        ),
-      ),
-  );
+  >(saveCollectionPicker, undefined);
+  const [targets, setTargets] = useState<CollectionPickerTarget[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [targetId, setTargetId] = useState<number | null>(null);
+  const [selectedByTarget, setSelectedByTarget] = useState<
+    Record<number, Set<number>>
+  >({});
   const [sectionChoice, setSectionChoice] = useState("none");
   const titleId = useId();
   const sectionFieldId = useId();
-  const showSection = mode === "import" && !alreadyImported;
+  const targetFieldId = useId();
+
+  useEffect(() => {
+    let active = true;
+    getCollectionPickerTargets(symbolId)
+      .then((result) => {
+        if (!active) return;
+        if ("error" in result) {
+          setTargets([]);
+          setLoadError(result.error);
+          return;
+        }
+        const initialTarget =
+          result.targets.find((target) => target.isPersonal) ??
+          result.targets[0];
+        setTargets(result.targets);
+        setTargetId(initialTarget?.id ?? null);
+        setSelectedByTarget(
+          Object.fromEntries(
+            result.targets.map((target) => [
+              target.id,
+              new Set(target.initialIds),
+            ]),
+          ),
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setTargets([]);
+        setLoadError("Не удалось загрузить пространства.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [symbolId]);
 
   useEffect(() => {
     if (!state?.success) return;
@@ -73,29 +91,82 @@ function CollectionPickerDialog({
     if (!pending) onClose();
   };
 
+  const currentTarget = targets?.find((target) => target.id === targetId);
+  const selectedIds =
+    currentTarget === undefined
+      ? new Set<number>()
+      : (selectedByTarget[currentTarget.id] ?? new Set<number>());
+  const orderedCollections = currentTarget
+    ? [...currentTarget.collections].sort((a, b) => {
+        const aSelected = selectedIds.has(a.id);
+        const bSelected = selectedIds.has(b.id);
+        if (aSelected !== bSelected) return aSelected ? -1 : 1;
+        return a.name.localeCompare(b.name, "ru");
+      })
+    : [];
+
+  const showSection =
+    mode === "import" && Boolean(currentTarget?.isPersonal) && !alreadyImported;
+
   const toggle = (id: number, checked: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
+    if (currentTarget === undefined) return;
+    setSelectedByTarget((current) => {
+      const next = new Set(current[currentTarget.id] ?? []);
       if (checked) next.add(id);
       else next.delete(id);
-      return next;
+      return { ...current, [currentTarget.id]: next };
     });
   };
 
   const title =
-    mode === "own"
-      ? "Добавить в коллекции"
-      : alreadyImported
+    mode === "import" && currentTarget?.isPersonal
+      ? alreadyImported
         ? "Коллекции символа"
-        : "Скопировать символ";
-  const description =
-    mode === "own"
-      ? "Отметьте коллекции, в которых должен быть символ."
-      : alreadyImported
-        ? "Символ уже в личном аккаунте. Отметьте коллекции, в которых он должен быть."
-        : "Символ будет скопирован в личный аккаунт. Выберите раздел и отметьте коллекции, куда его сразу добавить, или оставьте список пустым.";
+        : "Скопировать символ"
+      : "Добавить в коллекции";
+
+  let description = "Отметьте коллекции, в которых должен быть символ.";
+  if (targets === null) {
+    description = "Загрузка пространств…";
+  } else if (currentTarget === undefined) {
+    description = "Нет доступных пространств.";
+  } else if (
+    mode === "import" &&
+    currentTarget.isPersonal &&
+    !alreadyImported
+  ) {
+    description =
+      "Символ будет скопирован в личное пространство. Выберите раздел и отметьте коллекции, куда его сразу добавить, или оставьте список пустым.";
+  } else if (mode === "import" && currentTarget.isPersonal && alreadyImported) {
+    description =
+      "Символ уже в личном пространстве. Отметьте коллекции, в которых он должен быть.";
+  } else if (currentTarget.hasSymbol) {
+    description =
+      "Отметьте коллекции этого пространства, в которых должен быть символ.";
+  } else if (currentTarget.isPersonal) {
+    description =
+      "Символ будет скопирован в личное пространство. Отметьте коллекции, в которых он должен быть.";
+  } else {
+    description = `Символ будет скопирован в пространство «${currentTarget.name}». Отметьте коллекции, в которых он должен быть.`;
+  }
+
+  const canCopyWithoutCollections =
+    mode === "import" && Boolean(currentTarget?.isPersonal) && !alreadyImported;
+  const needsSelection =
+    currentTarget !== undefined &&
+    !currentTarget.isSource &&
+    !currentTarget.hasSymbol &&
+    !canCopyWithoutCollections;
+  const hasCollections = orderedCollections.length > 0;
+  const saveDisabled =
+    pending ||
+    currentTarget === undefined ||
+    (!hasCollections && !canCopyWithoutCollections) ||
+    (needsSelection && selectedIds.size === 0);
   const submitLabel =
-    mode === "own" || alreadyImported ? "Сохранить" : "Скопировать";
+    mode === "import" && currentTarget?.isPersonal && !alreadyImported
+      ? "Скопировать"
+      : "Сохранить";
 
   return (
     <Dialog
@@ -105,7 +176,14 @@ function CollectionPickerDialog({
     >
       <form action={formAction} className="space-y-5">
         <input type="hidden" name="symbol_id" value={symbolId} />
-        {Array.from(selected).map((id) => (
+        {currentTarget !== undefined && (
+          <input
+            type="hidden"
+            name="target_workspace_id"
+            value={currentTarget.id}
+          />
+        )}
+        {Array.from(selectedIds).map((id) => (
           <input key={id} type="hidden" name="collection_id" value={id} />
         ))}
 
@@ -118,8 +196,32 @@ function CollectionPickerDialog({
           </p>
         </div>
 
+        <div className="space-y-1.5">
+          <label htmlFor={targetFieldId} className="block text-sm font-medium">
+            Пространство
+          </label>
+          <select
+            id={targetFieldId}
+            value={targetId ?? ""}
+            onChange={(event) => setTargetId(Number(event.target.value))}
+            disabled={pending || targetId === null}
+            className={selectClass}
+          >
+            {targets === null && <option value="">Загрузка…</option>}
+            {targets?.length === 0 && (
+              <option value="">Нет доступных пространств</option>
+            )}
+            {targets?.map((target) => (
+              <option key={target.id} value={target.id}>
+                {target.isPersonal ? "Личное пространство" : target.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {showSection && (
           <div className="space-y-1.5">
+            <input type="hidden" name="import_section" value="1" />
             <label
               htmlFor={sectionFieldId}
               className="block text-sm font-medium"
@@ -147,12 +249,19 @@ function CollectionPickerDialog({
           </div>
         )}
 
-        {ordered.length > 0 ? (
+        {loadError ? (
+          <p
+            role="alert"
+            className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300"
+          >
+            {loadError}
+          </p>
+        ) : targets === null ? null : orderedCollections.length > 0 ? (
           <fieldset>
             <legend className="sr-only">Коллекции</legend>
             <div className="max-h-64 space-y-0.5 overflow-y-auto rounded-lg border border-zinc-200 p-1.5 dark:border-zinc-800">
-              {ordered.map((collection) => {
-                const checked = selected.has(collection.id);
+              {orderedCollections.map((collection) => {
+                const checked = selectedIds.has(collection.id);
                 const id = `picker-${symbolId}-${collection.id}`;
                 return (
                   <label
@@ -175,16 +284,18 @@ function CollectionPickerDialog({
               })}
             </div>
             <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-              Выбрано: {selected.size}
+              Выбрано: {selectedIds.size}
             </p>
           </fieldset>
-        ) : (
+        ) : currentTarget !== undefined ? (
           <p className="rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-            {mode === "own"
-              ? "Коллекций пока нет."
-              : "В личном аккаунте пока нет коллекций. Символ можно скопировать без коллекции."}
+            {mode === "import" && currentTarget.isPersonal && !alreadyImported
+              ? "В личном аккаунте пока нет коллекций. Символ можно скопировать без коллекции."
+              : currentTarget.isPersonal
+                ? "Коллекций пока нет."
+                : "В этом пространстве пока нет коллекций."}
           </p>
-        )}
+        ) : null}
 
         {state?.error && (
           <p
@@ -206,7 +317,7 @@ function CollectionPickerDialog({
           </button>
           <button
             type="submit"
-            disabled={pending || (mode === "own" && ordered.length === 0)}
+            disabled={saveDisabled}
             className="rounded-md bg-zinc-900 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
             {pending ? "Сохранение…" : submitLabel}
@@ -220,9 +331,7 @@ function CollectionPickerDialog({
 export function CollectionPickerButton({
   symbolId,
   mode,
-  collections,
   sections = [],
-  initialIds,
   alreadyImported = false,
   variant = "icon",
   label,
@@ -230,9 +339,7 @@ export function CollectionPickerButton({
 }: {
   symbolId: number;
   mode: "own" | "import";
-  collections: CollectionOption[];
   sections?: SectionOption[];
-  initialIds: number[];
   alreadyImported?: boolean;
   variant?: "icon" | "button";
   label?: string;
@@ -265,9 +372,7 @@ export function CollectionPickerButton({
         <CollectionPickerDialog
           symbolId={symbolId}
           mode={mode}
-          collections={collections}
           sections={sections}
-          initialIds={initialIds}
           alreadyImported={alreadyImported}
           onClose={() => setOpen(false)}
         />

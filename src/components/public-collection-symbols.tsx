@@ -6,7 +6,6 @@ import type { SectionOption } from "@/components/section-select";
 import { SymbolDetail } from "@/components/symbol-detail";
 import type { SymbolListItem } from "@/components/symbol-list";
 import type { CollectionSymbolFilters } from "@/lib/collection-symbol-filters";
-import type { CollectionOption } from "@/lib/collections";
 
 export type PublicCollectionSymbol = SymbolListItem & {
   aliases: string[];
@@ -14,20 +13,17 @@ export type PublicCollectionSymbol = SymbolListItem & {
   created_at: string;
   updated_at: string;
   position: number;
-  initialCollectionIds: number[];
   alreadyImported: boolean;
 };
 
 export function PublicCollectionSymbols({
   symbols,
   canCopy,
-  collections,
   sections,
   initialFilters,
 }: {
   symbols: PublicCollectionSymbol[];
   canCopy: boolean;
-  collections: CollectionOption[];
   sections: SectionOption[];
   initialFilters: CollectionSymbolFilters;
 }) {
@@ -41,9 +37,7 @@ export function PublicCollectionSymbols({
               <CollectionPickerButton
                 symbolId={symbol.id}
                 mode="import"
-                collections={collections}
                 sections={sections}
-                initialIds={symbol.initialCollectionIds}
                 alreadyImported={symbol.alreadyImported}
               />
             )
@@ -57,9 +51,7 @@ export function PublicCollectionSymbols({
               <CollectionPickerButton
                 symbolId={symbol.id}
                 mode="import"
-                collections={collections}
                 sections={sections}
-                initialIds={symbol.initialCollectionIds}
                 alreadyImported={symbol.alreadyImported}
                 variant="button"
               />

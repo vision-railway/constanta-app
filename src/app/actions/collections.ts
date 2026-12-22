@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getPersonalWorkspace } from "@/lib/collections";
+import {
+  type CollectionPickerTarget,
+  getPersonalWorkspace,
+  getCollectionPickerTargets as loadCollectionPickerTargets,
+} from "@/lib/collections";
 import { createClient } from "@/lib/supabase/server";
 import { uniqueSlug } from "@/lib/unique-slug";
 import { collectionSchema } from "@/lib/validation/collections";
@@ -182,38 +186,38 @@ function pickerError(error: { code?: string } | null) {
   return "Не удалось сохранить коллекции.";
 }
 
-export async function setSymbolCollections(
-  _prev: CollectionPickerState,
-  formData: FormData,
-): Promise<CollectionPickerState> {
-  const symbolId = parseId(getString(formData, "symbol_id"));
-  const collectionIds = parseCollectionIds(formData);
-  if (symbolId === null || collectionIds === null) {
-    return { error: "Символ или коллекция не найдены." };
-  }
+export async function getCollectionPickerTargets(
+  symbolId: number,
+): Promise<{ targets: CollectionPickerTarget[] } | { error: string }> {
+  const id = parseId(String(symbolId));
+  if (id === null) return { error: "Символ не найден." };
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("set_symbol_collections", {
-    p_symbol_id: symbolId,
-    p_collection_ids: collectionIds,
-  });
+  const { data: claimsData, error } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+  if (error || !userId) return { error: "Требуется вход." };
 
-  if (error) return { error: pickerError(error) };
-
-  revalidatePath("/", "layout");
-  return { success: true };
+  const targets = await loadCollectionPickerTargets(supabase, userId, id);
+  if (!targets) return { error: "Символ не найден." };
+  return { targets };
 }
 
-export async function importPublicSymbol(
+export async function saveCollectionPicker(
   _prev: CollectionPickerState,
   formData: FormData,
 ): Promise<CollectionPickerState> {
   const symbolId = parseId(getString(formData, "symbol_id"));
+  const targetWorkspaceId = parseId(getString(formData, "target_workspace_id"));
   const collectionIds = parseCollectionIds(formData);
-  const sectionRaw = getString(formData, "section_id");
-  if (symbolId === null || collectionIds === null) {
-    return { error: "Символ или коллекция не найдены." };
+  if (
+    symbolId === null ||
+    targetWorkspaceId === null ||
+    collectionIds === null
+  ) {
+    return { error: "Символ, пространство или коллекция не найдены." };
   }
+
+  const sectionRaw = getString(formData, "section_id");
   const sectionId =
     sectionRaw === "" || sectionRaw === "none"
       ? undefined
@@ -223,10 +227,12 @@ export async function importPublicSymbol(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("import_public_symbol", {
+  const { error } = await supabase.rpc("set_symbol_collections_in_workspace", {
     p_symbol_id: symbolId,
+    p_target_workspace_id: targetWorkspaceId,
     p_collection_ids: collectionIds,
     p_section_id: sectionId,
+    p_override_section: getString(formData, "import_section") === "1",
   });
 
   if (error) return { error: pickerError(error) };
