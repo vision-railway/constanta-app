@@ -179,7 +179,11 @@ export function SymbolCard({
                   : undefined
               }
             >
-              <Latex latex={symbol.latex} />
+              <Latex
+                latex={symbol.latex}
+                display
+                className="[&_.katex-display]:m-0"
+              />
             </span>
           </span>
         </button>
