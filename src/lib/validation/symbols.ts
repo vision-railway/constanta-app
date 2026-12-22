@@ -44,8 +44,8 @@ export const symbolSchema = z.object({
     .string()
     .trim()
     .min(1, { error: "Введите LaTeX-обозначение." })
-    .max(500, {
-      error: "LaTeX-обозначение должно быть не длиннее 500 символов.",
+    .max(2000, {
+      error: "LaTeX-обозначение должно быть не длиннее 2000 символов.",
     }),
   kind: z
     .union([
