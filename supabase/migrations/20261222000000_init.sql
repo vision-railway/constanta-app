@@ -69,7 +69,6 @@ CREATE TABLE app.collections (
 
 CREATE TABLE app.profiles (
     id uuid NOT NULL,
-    username text NOT NULL,
     avatar_url text,
     locale text DEFAULT 'ru'::text NOT NULL,
     theme text DEFAULT 'system'::text NOT NULL,
@@ -79,9 +78,7 @@ CREATE TABLE app.profiles (
     CONSTRAINT profiles_avatar_url_len CHECK (((avatar_url IS NULL) OR (char_length(avatar_url) <= 500))),
     CONSTRAINT profiles_default_view_check CHECK ((default_view = ANY (ARRAY['list'::text, 'cards'::text]))),
     CONSTRAINT profiles_locale_len CHECK (((char_length(locale) >= 2) AND (char_length(locale) <= 16))),
-    CONSTRAINT profiles_theme_check CHECK ((theme = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text]))),
-    CONSTRAINT profiles_username_len CHECK (((char_length(username) >= 2) AND (char_length(username) <= 100))),
-    CONSTRAINT profiles_username_trimmed CHECK ((username = btrim(username)))
+    CONSTRAINT profiles_theme_check CHECK ((theme = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text])))
 );
 
 CREATE TABLE app.sections (
@@ -122,7 +119,7 @@ CREATE TABLE app.symbols (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     CONSTRAINT symbols_aliases_count CHECK ((COALESCE(array_length(aliases, 1), 0) <= 20)),
-    CONSTRAINT symbols_latex_len CHECK (((char_length(TRIM(BOTH FROM latex)) >= 1) AND (char_length(TRIM(BOTH FROM latex)) <= 500))),
+    CONSTRAINT symbols_latex_len CHECK (((char_length(TRIM(BOTH FROM latex)) >= 1) AND (char_length(TRIM(BOTH FROM latex)) <= 2000))),
     CONSTRAINT symbols_metadata_object CHECK (((jsonb_typeof(metadata) = 'object'::text) AND (pg_column_size(metadata) <= 10000))),
     CONSTRAINT symbols_name_len CHECK (((char_length(TRIM(BOTH FROM name)) >= 1) AND (char_length(TRIM(BOTH FROM name)) <= 200))),
     CONSTRAINT symbols_notes_len CHECK ((char_length(notes_md) <= 50000)),
@@ -168,14 +165,14 @@ CREATE TABLE app.workspaces (
     is_official boolean DEFAULT false NOT NULL,
     editors_can_publish boolean DEFAULT true NOT NULL,
     katex_macros text DEFAULT ''::text NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
     created_by uuid DEFAULT auth.uid(),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
+    CONSTRAINT workspaces_description_len CHECK ((char_length(description) <= 2000)),
     CONSTRAINT workspaces_katex_macros_len CHECK ((char_length(katex_macros) <= 10000)),
-    CONSTRAINT workspaces_name_len CHECK (((char_length(TRIM(BOTH FROM name)) >= 1) AND (char_length(TRIM(BOTH FROM name)) <= 100))),
-    CONSTRAINT workspaces_slug_format CHECK ((((char_length(slug) >= 1) AND (char_length(slug) <= 50)) AND (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'::text))),
-    CONSTRAINT workspaces_slug_reserved CHECK ((slug <> ALL (ARRAY['admin'::text, 'api'::text, 'new'::text, 'login'::text, 'signup'::text, 'auth'::text, 'settings'::text])))
+    CONSTRAINT workspaces_name_len CHECK (((char_length(TRIM(BOTH FROM name)) >= 1) AND (char_length(TRIM(BOTH FROM name)) <= 100)))
 );
 
 -- IDENTITY SEQUENCES
@@ -368,8 +365,6 @@ CREATE INDEX collections_workspace_active_idx ON app.collections USING btree (wo
 
 CREATE UNIQUE INDEX collections_workspace_slug_active_uidx ON app.collections USING btree (workspace_id, slug) WHERE (deleted_at IS NULL);
 
-CREATE UNIQUE INDEX profiles_username_lower_uidx ON app.profiles USING btree (lower(username));
-
 CREATE UNIQUE INDEX sections_workspace_name_lower_uidx ON app.sections USING btree (workspace_id, lower(name));
 
 CREATE UNIQUE INDEX sections_workspace_slug_uidx ON app.sections USING btree (workspace_id, slug);
@@ -496,6 +491,18 @@ begin
 end;
 $$;
 
+CREATE FUNCTION app.find_user_by_username(p_username text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select w.created_by
+  from app.workspaces w
+  where w.slug = p_username
+    and w.is_personal
+    and w.deleted_at is null
+  limit 1;
+$$;
+
 CREATE FUNCTION app.fork_collection(p_collection_id bigint, p_target_workspace_id bigint) RETURNS bigint
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
@@ -597,6 +604,18 @@ begin
 end;
 $$;
 
+CREATE FUNCTION app.get_usernames(p_user_ids uuid[])
+RETURNS TABLE (user_id uuid, username text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select w.created_by, w.slug
+  from app.workspaces w
+  where w.is_personal
+    and w.deleted_at is null
+    and w.created_by = any(p_user_ids);
+$$;
+
 CREATE FUNCTION app.import_public_symbol(p_symbol_id bigint, p_collection_ids bigint[] DEFAULT '{}'::bigint[], p_section_id bigint DEFAULT NULL::bigint) RETURNS bigint
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
@@ -634,6 +653,19 @@ begin
 
   return v_target_symbol_id;
 end;
+$$;
+
+CREATE FUNCTION app.is_handle_available(p_handle text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select private.is_valid_handle(p_handle)
+    and not exists (
+      select 1
+      from app.workspaces w
+      where w.slug = p_handle
+        and w.deleted_at is null
+    );
 $$;
 
 CREATE FUNCTION app.search_workspace_symbols(p_workspace_id bigint, p_q text DEFAULT ''::text, p_sections text[] DEFAULT NULL::text[], p_kinds text[] DEFAULT NULL::text[], p_tags text[] DEFAULT NULL::text[], p_tags_all boolean DEFAULT false, p_sections_none boolean DEFAULT false, p_kinds_none boolean DEFAULT false, p_tags_none boolean DEFAULT false, p_sort text DEFAULT 'updated'::text, p_dir text DEFAULT 'desc'::text, p_limit integer DEFAULT 30, p_offset integer DEFAULT 0) RETURNS jsonb
@@ -983,6 +1015,94 @@ begin
   end if;
 
   perform private.sync_symbol_collections(p_symbol_id, p_collection_ids);
+end;
+$$;
+
+CREATE FUNCTION app.set_symbol_collections_in_workspace(
+  p_symbol_id bigint,
+  p_target_workspace_id bigint,
+  p_collection_ids bigint[] default '{}'::bigint[],
+  p_section_id bigint default null,
+  p_override_section boolean default false
+) RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+declare
+  v_user uuid := (select auth.uid());
+  v_source_workspace_id bigint;
+  v_target_symbol_id bigint;
+  v_ids bigint[];
+  v_valid_count integer;
+begin
+  if v_user is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+
+  select s.workspace_id
+  into v_source_workspace_id
+  from app.symbols s
+  where s.id = p_symbol_id
+    and s.deleted_at is null;
+
+  if not found then
+    raise exception 'symbol not found' using errcode = 'P0002';
+  end if;
+
+  if not private.can_edit(p_target_workspace_id) then
+    raise exception 'no edit access to target workspace' using errcode = '42501';
+  end if;
+
+  if v_source_workspace_id <> p_target_workspace_id
+    and not private.symbol_is_public(p_symbol_id)
+    and not private.is_member_symbol(p_symbol_id)
+  then
+    raise exception 'source symbol is not readable' using errcode = '42501';
+  end if;
+
+  if p_collection_ids is not null and exists (
+    select 1
+    from unnest(p_collection_ids) as selected(id)
+    where selected.id is null
+  ) then
+    raise exception 'invalid collection' using errcode = '22023';
+  end if;
+
+  v_ids := coalesce(
+    (
+      select array_agg(distinct selected.id)
+      from unnest(p_collection_ids) as selected(id)
+    ),
+    '{}'::bigint[]
+  );
+
+  select count(*)
+  into v_valid_count
+  from app.collections c
+  where c.id = any(v_ids)
+    and c.workspace_id = p_target_workspace_id
+    and c.deleted_at is null
+    and private.can_write_collection(c.id);
+
+  if v_valid_count <> coalesce(array_length(v_ids, 1), 0) then
+    raise exception 'invalid collection' using errcode = '42501';
+  end if;
+
+  if v_source_workspace_id = p_target_workspace_id then
+    v_target_symbol_id := p_symbol_id;
+  else
+    v_target_symbol_id := private.copy_symbol_to_workspace(
+      p_symbol_id,
+      p_target_workspace_id,
+      v_user,
+      p_section_id,
+      true
+    );
+  end if;
+
+  perform private.sync_symbol_collections(v_target_symbol_id, v_ids);
+  return v_target_symbol_id;
 end;
 $$;
 
@@ -1348,58 +1468,42 @@ CREATE FUNCTION private.handle_new_user() RETURNS trigger
     SET search_path TO ''
     AS $$
 declare
-  v_username text;
+  v_handle text;
   v_base text;
-  v_slug text;
   v_suffix integer := 1;
 begin
-  v_username := nullif(btrim(new.raw_user_meta_data ->> 'username'), '');
+  insert into app.profiles (id)
+  values (new.id);
 
-  if v_username is null or char_length(v_username) < 2 then
-    v_username := nullif(split_part(coalesce(new.email, ''), '@', 1), '');
-    if v_username is null or char_length(v_username) < 2 then
-      v_username := 'user';
+  v_handle := nullif(btrim(new.raw_user_meta_data ->> 'username'), '');
+
+  if v_handle is not null then
+    if not private.is_valid_handle(v_handle) then
+      raise exception 'invalid handle' using errcode = '22023';
     end if;
-    v_username := left(v_username, 100);
-    v_base := left(v_username, 95);
-    while exists (
-      select 1 from app.profiles where lower(username) = lower(v_username)
-    ) loop
-      v_suffix := v_suffix + 1;
-      v_username := v_base || '-' || v_suffix;
-    end loop;
   else
-    v_username := left(v_username, 100);
+    -- Registration without an explicit login gets a generated handle.
+    v_base := lower(split_part(coalesce(new.email, ''), '@', 1));
+    v_base := trim(both '-' from regexp_replace(v_base, '[^a-z0-9]+', '-', 'g'));
+    if char_length(v_base) < 2 then
+      v_base := 'user';
+    end if;
+    v_base := left(v_base, 40);
+    v_handle := v_base;
+    while not private.is_valid_handle(v_handle)
+      or exists (
+        select 1 from app.workspaces w
+        where w.slug = v_handle and w.deleted_at is null
+      )
+    loop
+      v_suffix := v_suffix + 1;
+      v_handle := left(v_base, 50 - char_length(v_suffix::text) - 1)
+        || '-' || v_suffix;
+    end loop;
   end if;
-
-  insert into app.profiles (id, username)
-  values (new.id, v_username);
-
-  v_base := trim(
-    both '-' from regexp_replace(
-      lower(split_part(coalesce(new.email, ''), '@', 1)),
-      '[^a-z0-9]+',
-      '-',
-      'g'
-    )
-  );
-  if v_base = '' then
-    v_base := 'user';
-  end if;
-  v_base := left(v_base, 40);
-  v_slug := v_base;
-  v_suffix := 1;
-  while v_slug in ('admin', 'api', 'new', 'login', 'signup', 'auth', 'settings')
-    or exists (
-      select 1 from app.workspaces where slug = v_slug and deleted_at is null
-    )
-  loop
-    v_suffix := v_suffix + 1;
-    v_slug := v_base || '-' || v_suffix;
-  end loop;
 
   insert into app.workspaces (name, slug, is_personal, created_by)
-  values (v_username, v_slug, true, new.id);
+  values (v_handle, v_handle, true, new.id);
 
   return new;
 end;
@@ -1453,6 +1557,21 @@ CREATE FUNCTION private.is_member_symbol(p_symbol_id bigint) RETURNS boolean
       and w.deleted_at is null
   );
 $$;
+
+CREATE FUNCTION private.is_valid_handle(p_handle text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select p_handle is not null
+    and char_length(p_handle) between 2 and 50
+    and p_handle ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+    and p_handle <> all (array[
+      'admin', 'api', 'new', 'login', 'signup', 'auth', 'settings'
+    ]);
+$$;
+
+ALTER TABLE app.workspaces
+  ADD CONSTRAINT workspaces_slug_valid CHECK (private.is_valid_handle(slug));
 
 CREATE FUNCTION private.personal_workspace_id(p_user_id uuid) RETURNS bigint
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1849,13 +1968,26 @@ REVOKE ALL ON FUNCTION app.delete_workspace(p_workspace_id bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.delete_workspace(p_workspace_id bigint) TO authenticated;
 GRANT ALL ON FUNCTION app.delete_workspace(p_workspace_id bigint) TO service_role;
 
+REVOKE ALL ON FUNCTION app.find_user_by_username(p_username text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.find_user_by_username(p_username text) TO authenticated;
+GRANT ALL ON FUNCTION app.find_user_by_username(p_username text) TO service_role;
+
 REVOKE ALL ON FUNCTION app.fork_collection(p_collection_id bigint, p_target_workspace_id bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.fork_collection(p_collection_id bigint, p_target_workspace_id bigint) TO authenticated;
 GRANT ALL ON FUNCTION app.fork_collection(p_collection_id bigint, p_target_workspace_id bigint) TO service_role;
 
+REVOKE ALL ON FUNCTION app.get_usernames(p_user_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.get_usernames(p_user_ids uuid[]) TO authenticated;
+GRANT ALL ON FUNCTION app.get_usernames(p_user_ids uuid[]) TO service_role;
+
 REVOKE ALL ON FUNCTION app.import_public_symbol(p_symbol_id bigint, p_collection_ids bigint[], p_section_id bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.import_public_symbol(p_symbol_id bigint, p_collection_ids bigint[], p_section_id bigint) TO authenticated;
 GRANT ALL ON FUNCTION app.import_public_symbol(p_symbol_id bigint, p_collection_ids bigint[], p_section_id bigint) TO service_role;
+
+REVOKE ALL ON FUNCTION app.is_handle_available(p_handle text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.is_handle_available(p_handle text) TO anon;
+GRANT ALL ON FUNCTION app.is_handle_available(p_handle text) TO authenticated;
+GRANT ALL ON FUNCTION app.is_handle_available(p_handle text) TO service_role;
 
 REVOKE ALL ON FUNCTION app.search_workspace_symbols(p_workspace_id bigint, p_q text, p_sections text[], p_kinds text[], p_tags text[], p_tags_all boolean, p_sections_none boolean, p_kinds_none boolean, p_tags_none boolean, p_sort text, p_dir text, p_limit integer, p_offset integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.search_workspace_symbols(p_workspace_id bigint, p_q text, p_sections text[], p_kinds text[], p_tags text[], p_tags_all boolean, p_sections_none boolean, p_kinds_none boolean, p_tags_none boolean, p_sort text, p_dir text, p_limit integer, p_offset integer) TO authenticated;
@@ -1864,6 +1996,10 @@ GRANT ALL ON FUNCTION app.search_workspace_symbols(p_workspace_id bigint, p_q te
 REVOKE ALL ON FUNCTION app.set_symbol_collections(p_symbol_id bigint, p_collection_ids bigint[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.set_symbol_collections(p_symbol_id bigint, p_collection_ids bigint[]) TO authenticated;
 GRANT ALL ON FUNCTION app.set_symbol_collections(p_symbol_id bigint, p_collection_ids bigint[]) TO service_role;
+
+REVOKE ALL ON FUNCTION app.set_symbol_collections_in_workspace(p_symbol_id bigint, p_target_workspace_id bigint, p_collection_ids bigint[], p_section_id bigint, p_override_section boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.set_symbol_collections_in_workspace(p_symbol_id bigint, p_target_workspace_id bigint, p_collection_ids bigint[], p_section_id bigint, p_override_section boolean) TO authenticated;
+GRANT ALL ON FUNCTION app.set_symbol_collections_in_workspace(p_symbol_id bigint, p_target_workspace_id bigint, p_collection_ids bigint[], p_section_id bigint, p_override_section boolean) TO service_role;
 
 REVOKE ALL ON FUNCTION private.add_workspace_owner() FROM PUBLIC;
 GRANT ALL ON FUNCTION private.add_workspace_owner() TO authenticated;
@@ -1935,6 +2071,10 @@ GRANT ALL ON FUNCTION private.is_member(p_workspace_id bigint, p_min_role app.me
 REVOKE ALL ON FUNCTION private.is_member_symbol(p_symbol_id bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION private.is_member_symbol(p_symbol_id bigint) TO authenticated;
 GRANT ALL ON FUNCTION private.is_member_symbol(p_symbol_id bigint) TO service_role;
+
+REVOKE ALL ON FUNCTION private.is_valid_handle(p_handle text) FROM PUBLIC;
+GRANT ALL ON FUNCTION private.is_valid_handle(p_handle text) TO authenticated;
+GRANT ALL ON FUNCTION private.is_valid_handle(p_handle text) TO service_role;
 
 REVOKE ALL ON FUNCTION private.personal_workspace_id(p_user_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION private.personal_workspace_id(p_user_id uuid) TO service_role;
@@ -2011,8 +2151,6 @@ GRANT ALL ON SEQUENCE app.collections_id_seq TO service_role;
 GRANT ALL ON TABLE app.profiles TO service_role;
 GRANT SELECT ON TABLE app.profiles TO anon;
 GRANT SELECT ON TABLE app.profiles TO authenticated;
-
-GRANT UPDATE(username) ON TABLE app.profiles TO authenticated;
 
 GRANT UPDATE(avatar_url) ON TABLE app.profiles TO authenticated;
 
@@ -2129,6 +2267,8 @@ GRANT INSERT(slug),UPDATE(slug) ON TABLE app.workspaces TO authenticated;
 GRANT UPDATE(editors_can_publish) ON TABLE app.workspaces TO authenticated;
 
 GRANT UPDATE(katex_macros) ON TABLE app.workspaces TO authenticated;
+
+GRANT INSERT(description),UPDATE(description) ON TABLE app.workspaces TO authenticated;
 
 GRANT ALL ON SEQUENCE app.workspaces_id_seq TO anon;
 GRANT ALL ON SEQUENCE app.workspaces_id_seq TO authenticated;
