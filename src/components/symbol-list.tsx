@@ -13,7 +13,6 @@ import type { SymbolViewMode } from "@/lib/symbol-display";
 
 export type SymbolListItem = CardSymbol & { id: number };
 
-const COMPACT_FORMULA_MAX_WIDTH = 140;
 const MIN_WIDE_SCALE = 0.8;
 const FORMULA_CLASS = "text-[19px]";
 
@@ -66,7 +65,6 @@ function SymbolRow<T extends SymbolListItem>({
   onSelect: () => void;
   actions?: ReactNode;
 }) {
-  const [layout, setLayout] = useState<"compact" | "wide">("wide");
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
   const [scale, setScale] = useState(1);
   const [copied, setCopied] = useState(false);
@@ -74,7 +72,7 @@ function SymbolRow<T extends SymbolListItem>({
   const frameRef = useRef<HTMLButtonElement>(null);
   const copiedTimerRef = useRef<number | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-observe when the formula node moves between layouts or its LaTeX changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-observe when LaTeX changes
   useEffect(() => {
     const formula = formulaRef.current;
     if (!formula) return;
@@ -90,9 +88,6 @@ function SymbolRow<T extends SymbolListItem>({
           ? prev
           : { width, height },
       );
-      const nextLayout =
-        width <= COMPACT_FORMULA_MAX_WIDTH ? "compact" : "wide";
-      setLayout((prev) => (prev === nextLayout ? prev : nextLayout));
     }
 
     measure();
@@ -111,14 +106,10 @@ function SymbolRow<T extends SymbolListItem>({
       window.removeEventListener("resize", measure);
       fonts?.removeEventListener?.("loadingdone", measure);
     };
-  }, [symbol.latex, layout]);
+  }, [symbol.latex]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when layout or LaTeX changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when LaTeX changes
   useEffect(() => {
-    if (layout !== "wide") {
-      setScale(1);
-      return;
-    }
     const frame = frameRef.current;
     const formula = formulaRef.current;
     if (!frame || !formula) return;
@@ -143,7 +134,7 @@ function SymbolRow<T extends SymbolListItem>({
       observer.disconnect();
       window.removeEventListener("resize", updateScale);
     };
-  }, [layout, symbol.latex]);
+  }, [symbol.latex]);
 
   useEffect(
     () => () => {
@@ -162,11 +153,6 @@ function SymbolRow<T extends SymbolListItem>({
     copiedTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
   }
 
-  async function copyLatex() {
-    await navigator.clipboard.writeText(symbol.latex);
-    markCopied();
-  }
-
   const copyButton = (
     <CopyButton
       text={symbol.latex}
@@ -183,56 +169,6 @@ function SymbolRow<T extends SymbolListItem>({
       Скопировано
     </output>
   ) : null;
-
-  if (layout === "compact") {
-    return (
-      <li className="group symbol-row relative rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
-        <button
-          type="button"
-          onClick={onSelect}
-          aria-label={`Открыть ${symbol.name}`}
-          className="absolute inset-0 z-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-        />
-        <div className="pointer-events-none relative z-10 flex h-[54px] items-center gap-2 px-2 sm:gap-3 sm:px-3">
-          <button
-            type="button"
-            onClick={() => void copyLatex()}
-            aria-label={`Скопировать LaTeX: ${symbol.name}`}
-            className="pointer-events-auto flex h-full w-[140px] shrink-0 cursor-copy items-center overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-          >
-            <span
-              ref={formulaRef}
-              className={`block w-max shrink-0 whitespace-nowrap ${FORMULA_CLASS}`}
-            >
-              <Latex latex={symbol.latex} />
-            </span>
-          </button>
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span
-                className="min-w-0 truncate font-medium"
-                title={symbol.name}
-              >
-                {symbol.name}
-              </span>
-              <CompactMeta symbol={symbol} />
-            </span>
-            <span
-              className="w-12 shrink-0 truncate text-sm text-zinc-600 sm:w-24 dark:text-zinc-400"
-              title={symbol.unit ?? undefined}
-            >
-              {symbol.unit ?? ""}
-            </span>
-          </div>
-          <div className="pointer-events-auto relative flex shrink-0 items-center gap-1">
-            {copiedBadge}
-            <RowActions actions={actions} />
-            {copyButton}
-          </div>
-        </div>
-      </li>
-    );
-  }
 
   return (
     <li className="group symbol-row relative rounded-lg border border-zinc-200 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900">
@@ -257,8 +193,8 @@ function SymbolRow<T extends SymbolListItem>({
         <button
           ref={frameRef}
           type="button"
-          onClick={() => void copyLatex()}
-          className="custom-scroll pointer-events-auto block w-full cursor-copy overflow-x-auto overflow-y-hidden py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          onClick={onSelect}
+          className="custom-scroll pointer-events-auto block w-full cursor-default overflow-x-auto overflow-y-hidden py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         >
           <span
             className="relative block"
@@ -289,33 +225,6 @@ function SymbolRow<T extends SymbolListItem>({
         </button>
       </div>
     </li>
-  );
-}
-
-function CompactMeta({ symbol }: { symbol: CardSymbol }) {
-  if (!symbol.section?.name && symbol.tags.length === 0) return null;
-  return (
-    <span className="symbol-row-meta min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400">
-      {symbol.section?.name && (
-        <span className="inline-flex shrink-0 items-center gap-1">
-          {symbol.section.color && (
-            <span
-              className="size-1.5 shrink-0 rounded-full"
-              style={{ backgroundColor: symbol.section.color }}
-            />
-          )}
-          <span className="max-w-36 truncate">{symbol.section.name}</span>
-        </span>
-      )}
-      {symbol.tags.map((tag) => (
-        <span
-          key={tag}
-          className="shrink-0 rounded-full bg-zinc-100 px-1.5 py-0.5 text-[11px] leading-none text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-        >
-          {tag}
-        </span>
-      ))}
-    </span>
   );
 }
 

@@ -27,6 +27,7 @@ export function Dialog({
     const token = Symbol("dialog");
     dialogStack.push(token);
     const previousFocus = document.activeElement as HTMLElement | null;
+    const restoreFocus = Boolean(previousFocus?.matches(":focus-visible"));
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
@@ -47,7 +48,9 @@ export function Dialog({
       if (index !== -1) dialogStack.splice(index, 1);
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
+      if (restoreFocus && previousFocus?.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
   }, []);
 
