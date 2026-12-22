@@ -58,7 +58,7 @@ async function CollectionsContent({
   );
 
   return (
-    <main className="flex w-full flex-col gap-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       {canEdit ? (
         <CollectionCreateDialog workspaceId={workspace.id} />
       ) : (
