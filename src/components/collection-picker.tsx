@@ -9,7 +9,7 @@ import {
 } from "@/app/actions/collections";
 import { Dialog } from "@/components/dialog";
 import { FolderPlusIcon } from "@/components/icons";
-import { type SectionOption, SectionSelect } from "@/components/section-select";
+import { SectionSelect } from "@/components/section-select";
 import type { CollectionPickerTarget } from "@/lib/collections";
 
 const triggerBase =
@@ -20,15 +20,9 @@ const selectClass =
 
 function CollectionPickerDialog({
   symbolId,
-  mode,
-  sections,
-  alreadyImported,
   onClose,
 }: {
   symbolId: number;
-  mode: "own" | "import";
-  sections: SectionOption[];
-  alreadyImported: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -42,7 +36,9 @@ function CollectionPickerDialog({
   const [selectedByTarget, setSelectedByTarget] = useState<
     Record<number, Set<number>>
   >({});
-  const [sectionChoice, setSectionChoice] = useState("none");
+  const [sectionByTarget, setSectionByTarget] = useState<
+    Record<number, string>
+  >({});
   const titleId = useId();
   const sectionFieldId = useId();
   const targetFieldId = useId();
@@ -105,8 +101,14 @@ function CollectionPickerDialog({
       })
     : [];
 
-  const showSection =
-    mode === "import" && Boolean(currentTarget?.isPersonal) && !alreadyImported;
+  const willCopy =
+    currentTarget !== undefined &&
+    !currentTarget.isSource &&
+    !currentTarget.hasSymbol;
+  const sectionChoice =
+    currentTarget === undefined
+      ? "none"
+      : (sectionByTarget[currentTarget.id] ?? "none");
 
   const toggle = (id: number, checked: boolean) => {
     if (currentTarget === undefined) return;
@@ -118,55 +120,27 @@ function CollectionPickerDialog({
     });
   };
 
-  const title =
-    mode === "import" && currentTarget?.isPersonal
-      ? alreadyImported
-        ? "Коллекции символа"
-        : "Скопировать символ"
-      : "Добавить в коллекции";
+  const title = willCopy ? "Скопировать символ" : "Добавить в коллекции";
 
   let description = "Отметьте коллекции, в которых должен быть символ.";
   if (targets === null) {
     description = "Загрузка пространств…";
   } else if (currentTarget === undefined) {
     description = "Нет доступных пространств.";
-  } else if (
-    mode === "import" &&
-    currentTarget.isPersonal &&
-    !alreadyImported
-  ) {
-    description =
-      "Символ будет скопирован в личное пространство. Выберите раздел и отметьте коллекции, куда его сразу добавить, или оставьте список пустым.";
-  } else if (mode === "import" && currentTarget.isPersonal && alreadyImported) {
-    description =
-      "Символ уже в личном пространстве. Отметьте коллекции, в которых он должен быть.";
+  } else if (willCopy) {
+    const destination = currentTarget.isPersonal
+      ? "личное пространство"
+      : `пространство «${currentTarget.name}»`;
+    description = `Символ будет скопирован в ${destination}. Выберите раздел и отметьте коллекции, куда его сразу добавить, или оставьте список пустым.`;
   } else if (currentTarget.hasSymbol) {
     description =
       "Отметьте коллекции этого пространства, в которых должен быть символ.";
-  } else if (currentTarget.isPersonal) {
-    description =
-      "Символ будет скопирован в личное пространство. Отметьте коллекции, в которых он должен быть.";
-  } else {
-    description = `Символ будет скопирован в пространство «${currentTarget.name}». Отметьте коллекции, в которых он должен быть.`;
   }
 
-  const canCopyWithoutCollections =
-    mode === "import" && Boolean(currentTarget?.isPersonal) && !alreadyImported;
-  const needsSelection =
-    currentTarget !== undefined &&
-    !currentTarget.isSource &&
-    !currentTarget.hasSymbol &&
-    !canCopyWithoutCollections;
   const hasCollections = orderedCollections.length > 0;
   const saveDisabled =
-    pending ||
-    currentTarget === undefined ||
-    (!hasCollections && !canCopyWithoutCollections) ||
-    (needsSelection && selectedIds.size === 0);
-  const submitLabel =
-    mode === "import" && currentTarget?.isPersonal && !alreadyImported
-      ? "Скопировать"
-      : "Сохранить";
+    pending || currentTarget === undefined || (!willCopy && !hasCollections);
+  const submitLabel = willCopy ? "Скопировать" : "Сохранить";
 
   return (
     <Dialog
@@ -219,9 +193,8 @@ function CollectionPickerDialog({
           </select>
         </div>
 
-        {showSection && (
+        {willCopy && currentTarget !== undefined && (
           <div className="space-y-1.5">
-            <input type="hidden" name="import_section" value="1" />
             <label
               htmlFor={sectionFieldId}
               className="block text-sm font-medium"
@@ -234,17 +207,22 @@ function CollectionPickerDialog({
               value={sectionChoice}
               options={[
                 { value: "none", label: "Без раздела" },
-                ...sections.map((section) => ({
+                ...currentTarget.sections.map((section) => ({
                   value: String(section.id),
                   label: section.name,
                   color: section.color ?? "#a1a1aa",
                 })),
               ]}
-              onChange={setSectionChoice}
+              onChange={(value) =>
+                setSectionByTarget((current) => ({
+                  ...current,
+                  [currentTarget.id]: value,
+                }))
+              }
               className={selectClass}
             />
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              В какое место личного пространства положить символ.
+              В какой раздел пространства положить копию символа.
             </p>
           </div>
         )}
@@ -289,11 +267,9 @@ function CollectionPickerDialog({
           </fieldset>
         ) : currentTarget !== undefined ? (
           <p className="rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-            {mode === "import" && currentTarget.isPersonal && !alreadyImported
-              ? "В личном аккаунте пока нет коллекций. Символ можно скопировать без коллекции."
-              : currentTarget.isPersonal
-                ? "Коллекций пока нет."
-                : "В этом пространстве пока нет коллекций."}
+            {willCopy
+              ? "Коллекций пока нет. Символ можно скопировать без коллекции."
+              : "Коллекций пока нет."}
           </p>
         ) : null}
 
@@ -331,7 +307,6 @@ function CollectionPickerDialog({
 export function CollectionPickerButton({
   symbolId,
   mode,
-  sections = [],
   alreadyImported = false,
   variant = "icon",
   label,
@@ -339,7 +314,6 @@ export function CollectionPickerButton({
 }: {
   symbolId: number;
   mode: "own" | "import";
-  sections?: SectionOption[];
   alreadyImported?: boolean;
   variant?: "icon" | "button";
   label?: string;
@@ -371,9 +345,6 @@ export function CollectionPickerButton({
       {open && (
         <CollectionPickerDialog
           symbolId={symbolId}
-          mode={mode}
-          sections={sections}
-          alreadyImported={alreadyImported}
           onClose={() => setOpen(false)}
         />
       )}

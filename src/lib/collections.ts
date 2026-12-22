@@ -13,6 +13,7 @@ export type CollectionPickerTarget = {
   isSource: boolean;
   hasSymbol: boolean;
   collections: CollectionOption[];
+  sections: { id: number; name: string; color: string | null }[];
   initialIds: number[];
 };
 
@@ -58,20 +59,27 @@ export async function getCollectionPickerTargets(
   if (editable.length === 0) return [];
 
   const workspaceIds = editable.map((workspace) => workspace.id);
-  const [{ data: collections }, { data: copies }] = await Promise.all([
-    supabase
-      .from("collections")
-      .select("id, name, workspace_id")
-      .in("workspace_id", workspaceIds)
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    supabase
-      .from("symbols")
-      .select("id, workspace_id")
-      .in("workspace_id", workspaceIds)
-      .eq("origin_symbol_id", symbolId)
-      .is("deleted_at", null),
-  ]);
+  const [{ data: collections }, { data: sections }, { data: copies }] =
+    await Promise.all([
+      supabase
+        .from("collections")
+        .select("id, name, workspace_id")
+        .in("workspace_id", workspaceIds)
+        .is("deleted_at", null)
+        .order("name", { ascending: true }),
+      supabase
+        .from("sections")
+        .select("id, name, color, workspace_id")
+        .in("workspace_id", workspaceIds)
+        .order("position", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase
+        .from("symbols")
+        .select("id, workspace_id")
+        .in("workspace_id", workspaceIds)
+        .eq("origin_symbol_id", symbolId)
+        .is("deleted_at", null),
+    ]);
 
   const copyByWorkspace = new Map<number, number>();
   for (const copy of copies ?? []) {
@@ -106,6 +114,9 @@ export async function getCollectionPickerTargets(
     const targetCollections = (collections ?? [])
       .filter((collection) => collection.workspace_id === workspace.id)
       .map(({ id, name }) => ({ id, name }));
+    const targetSections = (sections ?? [])
+      .filter((section) => section.workspace_id === workspace.id)
+      .map(({ id, name, color }) => ({ id, name, color }));
     const collectionIds = new Set(
       targetCollections.map((collection) => collection.id),
     );
@@ -116,6 +127,7 @@ export async function getCollectionPickerTargets(
       isSource: workspace.id === source.workspace_id,
       hasSymbol: targetSymbolId !== undefined,
       collections: targetCollections,
+      sections: targetSections,
       initialIds:
         targetSymbolId === undefined
           ? []
@@ -169,7 +181,6 @@ export async function getPublicSymbolCopyState(
 ) {
   const empty = {
     canCopy: false,
-    sections: [] as { id: number; name: string; color: string | null }[],
     importedOrigins: new Set<number>(),
   };
   if (!userId) return empty;
@@ -183,28 +194,18 @@ export async function getPublicSymbolCopyState(
   if (membership) return empty;
 
   const personal = await getPersonalWorkspace(supabase, userId);
-  const [{ data: copies }, { data: sections }] = await Promise.all([
+  const { data: copies } =
     personal && symbolIds.length > 0
-      ? supabase
+      ? await supabase
           .from("symbols")
           .select("origin_symbol_id")
           .eq("workspace_id", personal.id)
           .is("deleted_at", null)
           .in("origin_symbol_id", symbolIds)
-      : Promise.resolve({ data: [] }),
-    personal
-      ? supabase
-          .from("sections")
-          .select("id, name, color")
-          .eq("workspace_id", personal.id)
-          .order("position", { ascending: true })
-          .order("name", { ascending: true })
-      : Promise.resolve({ data: [] }),
-  ]);
+      : { data: [] };
 
   return {
     canCopy: true,
-    sections: sections ?? [],
     importedOrigins: new Set(
       (copies ?? []).flatMap((copy) =>
         copy.origin_symbol_id === null ? [] : [copy.origin_symbol_id],

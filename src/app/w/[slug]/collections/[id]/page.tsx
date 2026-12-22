@@ -110,15 +110,17 @@ async function CollectionContent({
       },
     ];
   });
-  const forkTargets = (workspaces ?? []).filter(
-    (target) =>
-      target.id !== workspace.id &&
-      target.workspace_members.some(
-        (member) =>
-          member.user_id === userId &&
-          (member.role === "owner" || member.role === "editor"),
-      ),
-  );
+  const forkTargets = workspace.is_personal
+    ? (workspaces ?? []).filter(
+        (target) =>
+          target.id !== workspace.id &&
+          target.workspace_members.some(
+            (member) =>
+              member.user_id === userId &&
+              (member.role === "owner" || member.role === "editor"),
+          ),
+      )
+    : [];
 
   return (
     <main className="flex w-full flex-col gap-6">

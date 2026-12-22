@@ -105,12 +105,11 @@ async function PublicCollectionContent({
         undefined,
         {
           canCopy: false,
-          sections: [],
           importedOrigins: new Set<number>(),
         },
       ];
 
-  const { canCopy, sections: personalSections, importedOrigins } = copyState;
+  const { canCopy, importedOrigins } = copyState;
   let isFavorite = false;
 
   if (userId && canCopy) {
@@ -199,7 +198,6 @@ async function PublicCollectionContent({
               }),
             )}
             canCopy={Boolean(userId && canCopy)}
-            sections={personalSections}
             initialFilters={initialFilters}
           />
         )}

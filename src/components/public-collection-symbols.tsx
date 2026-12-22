@@ -2,7 +2,6 @@
 
 import { CollectionPickerButton } from "@/components/collection-picker";
 import { CollectionSymbolBrowser } from "@/components/collection-symbol-browser";
-import type { SectionOption } from "@/components/section-select";
 import { SymbolDetail } from "@/components/symbol-detail";
 import type { SymbolListItem } from "@/components/symbol-list";
 import type { CollectionSymbolFilters } from "@/lib/collection-symbol-filters";
@@ -19,12 +18,10 @@ export type PublicCollectionSymbol = SymbolListItem & {
 export function PublicCollectionSymbols({
   symbols,
   canCopy,
-  sections,
   initialFilters,
 }: {
   symbols: PublicCollectionSymbol[];
   canCopy: boolean;
-  sections: SectionOption[];
   initialFilters: CollectionSymbolFilters;
 }) {
   return (
@@ -37,7 +34,6 @@ export function PublicCollectionSymbols({
               <CollectionPickerButton
                 symbolId={symbol.id}
                 mode="import"
-                sections={sections}
                 alreadyImported={symbol.alreadyImported}
               />
             )
@@ -51,7 +47,6 @@ export function PublicCollectionSymbols({
               <CollectionPickerButton
                 symbolId={symbol.id}
                 mode="import"
-                sections={sections}
                 alreadyImported={symbol.alreadyImported}
                 variant="button"
               />

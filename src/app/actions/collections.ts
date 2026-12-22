@@ -232,7 +232,7 @@ export async function saveCollectionPicker(
     p_target_workspace_id: targetWorkspaceId,
     p_collection_ids: collectionIds,
     p_section_id: sectionId,
-    p_override_section: getString(formData, "import_section") === "1",
+    p_override_section: true,
   });
 
   if (error) return { error: pickerError(error) };
