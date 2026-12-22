@@ -117,3 +117,27 @@ select option {
     animation: none;
   }
 }
+
+.symbol-row {
+  container-type: inline-size;
+}
+
+.symbol-row-meta {
+  display: none;
+}
+
+@container (min-width: 34rem) {
+  .symbol-row-meta {
+    display: flex;
+  }
+}
+
+.symbol-row-actions {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.symbol-row:hover .symbol-row-actions,
+.symbol-row:has(:focus-visible) .symbol-row-actions {
+  opacity: 1;
+}

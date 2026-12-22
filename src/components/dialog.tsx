@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { XIcon } from "@/components/icons";
 
 const dialogStack: symbol[] = [];
@@ -50,7 +51,7 @@ export function Dialog({
     };
   }, []);
 
-  return (
+  const content = (
     <div
       className={
         variant === "drawer"
@@ -88,4 +89,7 @@ export function Dialog({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(content, document.body);
 }
